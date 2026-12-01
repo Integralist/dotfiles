@@ -113,6 +113,14 @@ ln -s ~/code/dotfiles/.local/bin/pi ~/.local/bin/pi
 - [alltomp3](https://alltomp3.org/): for backing up Spotify music.
 - [makemkv](https://makemkv.com/): rip DVDs and Blu-ray discs.
 
+## golangci-lint
+
+The following command validates our golangci-lint configuration is valid:
+
+```shell
+golangci-lint config verify -c ~/.golangci.yml
+```
+
 ## Android Phone Access
 
 > [!IMPORTANT]

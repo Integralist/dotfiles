@@ -1,7 +1,18 @@
 formatters:
   enable:
+    - gci
     - goimports
     - gofumpt
+  settings:
+    gci:
+      custom-order: true
+      sections:
+        - standard
+        - default
+        - prefix(github.com/fastly)
+        - localmodule
+    gofumpt:
+      extra-rules: true
   exclusions:
     generated: lax
     paths:
@@ -45,6 +56,7 @@ linters:
     - makezero
     - mirror
     - misspell
+    - modernize
     - mnd
     - musttag
     - nilerr
@@ -81,6 +93,9 @@ linters:
       - legacy
       - std-error-handling
   settings:
+    govet:
+      enable:
+        - nilness
     errcheck:
       exclude-functions:
         - encoding/json.Marshal
@@ -98,7 +113,7 @@ linters:
       attr-only: true
       static-msg: true
       key-naming-case: snake
-      context-only: scope
+      context: scope
       msg-style: lowercased
       forbidden-keys:
         - time
@@ -131,7 +146,7 @@ linters:
           name: cognitive-complexity
         - arguments:
             - "nolint:"
-            - 'lint:ignore"'
+            - "lint:ignore"
             - "exhaustive:ignore"
             - "codespell:ignore"
           disabled: false
