@@ -13,21 +13,23 @@ It stops with a setup hint if `brew` isn't on your `PATH`. Before each stage,
 it shows what will change and asks `Continue? [y/N]`. Press Enter or answer
 `n` to stop without undoing completed stages.
 
-The ultimate source of truth is this dotfile repo, all other published content is likely stale. This includes...
-
-[This blog post](https://www.integralist.co.uk/posts/dev-tools/) which gives a summary of all my favourite developer tools.
-
-[This blog post](https://www.integralist.co.uk/posts/laptop-setup-v2) which gives a detailed break down of how to set up a new macOS laptop.
-
-[This gist](https://gist.github.com/Integralist/05e5415de6743e66b112574a1a5c1970) which gives a concise summary of the steps from the blog post.
+> [!IMPORTANT]
+> The ultimate source of truth is this repo. \
+> All other published content is likely stale.
+>
+> This includes...
+>
+> [This blog post](https://www.integralist.co.uk/posts/dev-tools/) which gives a
+> summary of all my favourite developer tools. \
+> [This blog post](https://www.integralist.co.uk/posts/laptop-setup-v2) which
+> gives a detailed break down of how to set up a new macOS laptop. \
+> [This gist](https://gist.github.com/Integralist/05e5415de6743e66b112574a1a5c1970) which gives a concise summary of the steps from the blog post.
 
 ## Terminal
 
+As of Dec 2024 I'm using [Ghostty](https://ghostty.org/). \
+As of Nov 2024 I'm using [Rio](https://raphamorim.io/rio/). \
 As of 2022 I'm using [Warp](https://www.warp.dev/).
-
-As of Nov 2024 I'm using [Rio](https://raphamorim.io/rio/).
-
-As of Dec 2024 I'm using [Ghostty](https://ghostty.org/).
 
 ### Prompt
 
@@ -156,8 +158,8 @@ containing `go.mod`, and `GO_PACKAGES` narrows the check from all packages
 >
 > - Connect your phone via USB-C.
 > - When your phone asks whether to allow USB debugging, select
-  "Always allow from this computer" and tap **Allow**. Run `adb devices`
-  to confirm the phone is listed as `device`, not `unauthorized`.
+>   "Always allow from this computer" and tap **Allow**. Run `adb devices`
+>   to confirm the phone is listed as `device`, not `unauthorized`.
 
 ```bash
 brew install --cask android-platform-tools
