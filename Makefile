@@ -1,4 +1,11 @@
+# Run shell tests and manage Go linting and formatting with mise.
 .DEFAULT_GOAL := help
+
+DIFF ?= false  ## Preview Go formatting changes without writing files
+FIX ?= false  ## Apply supported Go lint fixes
+GO_MODULE ?= .  ## Directory containing go.mod
+GO_PACKAGES ?= ./...  ## Packages to lint or format within GO_MODULE
+GOLANGCI_LINT := mise exec -C "$(CURDIR)" -- golangci-lint
 
 .PHONY: sync_ghostty
 sync_ghostty:  ## Sync the ghostty terminal configuration
@@ -23,6 +30,25 @@ setup_hunk:  ## Install or update Hunk extensions
 .PHONY: setup_links
 setup_links:  ## Symlink dotfiles into HOME (backs up existing files)
 	./scripts/link_dotfiles.sh $(CURDIR)
+
+# ─── Go tooling ────────────────────────────────────────────────────────────────
+
+.PHONY: go-fmt go-lint tools-install tools-verify
+go-fmt:  ## Format Go packages (opts: GO_MODULE, GO_PACKAGES, DIFF=true)
+	@test -f "$(strip $(GO_MODULE))/go.mod" || { echo "Set GO_MODULE to a directory containing go.mod." >&2; exit 1; }
+	mise exec -- sh -c 'cd "$$1" && shift && exec golangci-lint fmt "$$@"' sh \
+		"$(strip $(GO_MODULE))" -c "$(CURDIR)/.golangci.yml" $(if $(filter true,$(DIFF)),--diff-colored) $(GO_PACKAGES)
+
+go-lint:  ## Lint Go packages (opts: GO_MODULE, GO_PACKAGES, FIX=true)
+	@test -f "$(strip $(GO_MODULE))/go.mod" || { echo "Set GO_MODULE to a directory containing go.mod." >&2; exit 1; }
+	mise exec -- sh -c 'cd "$$1" && shift && exec golangci-lint run "$$@"' sh \
+		"$(strip $(GO_MODULE))" -c "$(CURDIR)/.golangci.yml" $(if $(filter true,$(FIX)),--fix) $(GO_PACKAGES)
+
+tools-install:  ## Install the pinned tools with mise
+	mise install
+
+tools-verify:  ## Validate the repo's golangci-lint configuration
+	$(GOLANGCI_LINT) config verify -c "$(CURDIR)/.golangci.yml"
 
 .PHONY: test
 test:  ## Run the shell tests
