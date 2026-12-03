@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+
+target=${0##*/}
+case "$target" in
+    go-fmt) flag=DIFF; behavior='Formats files in place by default.'
+        example='go-fmt DIFF=true  # Preview without writing' ;;
+    go-lint) flag=FIX; behavior='Reports issues without fixing them by default.'
+        example='go-lint FIX=true  # Apply supported fixes' ;;
+    *) printf 'Invoke this helper as go-fmt or go-lint.\n' >&2; exit 2 ;;
+esac
+
+if [ "${1:-}" = --help ]; then
+    printf 'Usage: %s [GO_MODULE=dir] [GO_PACKAGES=pattern] [%s=true]\n\n' "$target" "$flag"
+    printf '%s\n' "$behavior"
+    printf 'GO_MODULE defaults to the current directory (must contain go.mod).\n'
+    printf 'GO_PACKAGES defaults to ./... (all packages in the module).\n'
+    printf '\nExamples:\n  %s\n  %s GO_PACKAGES=./internal/example\n' "$example" "$target"
+    exit 0
+fi
+
+module=${GO_MODULE:-.}
+packages=${GO_PACKAGES:-./...}
+value=$(printenv "$flag" || printf false)
+for arg do
+    case "$arg" in
+        GO_MODULE=*) module=${arg#*=} ;;
+        GO_PACKAGES=*) packages=${arg#*=} ;;
+        "$flag"=true|"$flag"=false) value=${arg#*=} ;;
+        *) printf '%s: unknown argument: %s (see --help)\n' "$target" "$arg" >&2; exit 2 ;;
+    esac
+done
+module=$(realpath -- "$module")
+helper=$(realpath -- "$0")
+repo=$(dirname "$(dirname "$helper")")
+exec make --no-print-directory -C "$repo" "$target" "GO_MODULE=$module" "GO_PACKAGES=$packages" "$flag=$value"

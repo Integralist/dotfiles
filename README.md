@@ -1,5 +1,15 @@
 # dotfiles
 
+## Set up a new Mac
+
+1. Install Homebrew using the [official instructions](https://brew.sh/).
+2. Follow the installer's instructions to put `brew` on your `PATH`.
+3. From this checkout, run `make bootstrap`.
+
+Bootstrap installs the [Brewfile](./Brewfile) packages (including mise), links
+the dotfiles, installs the Hunk extension, and installs the pinned tools.
+It stops with a setup hint if `brew` isn't on your `PATH`.
+
 > [!TIP]
 > Run `make setup` (after installing `hunk` via the `Brewfile` below) to
 > symlink all managed dotfiles and app configs individually (any existing files
@@ -114,6 +124,34 @@ ln -s ~/code/dotfiles/.local/bin/pi ~/.local/bin/pi
 - [makemkv](https://makemkv.com/): rip DVDs and Blu-ray discs.
 
 ## golangci-lint
+
+`make bootstrap` installs the tooling and links `go-fmt` and `go-lint` into
+`~/.local/bin`. With that directory on your `PATH`, run these from any
+directory containing `go.mod`, even if it has no `.golangci.yml`:
+
+```shell
+go-fmt                                  # Format all packages in place
+go-fmt DIFF=true                        # Preview formatting without writing
+go-lint                                 # Lint all packages without fixing
+go-lint GO_PACKAGES=./internal/example  # Lint one package
+go-lint FIX=true                        # Apply supported fixes
+go-fmt --help
+go-lint --help
+```
+
+Both use the dotfiles configuration. Pass `GO_MODULE=../path/to/module` to
+target a different module.
+
+From the dotfiles directory, run these against another Go module:
+
+```shell
+make go-fmt GO_MODULE=../path/to/module DIFF=true
+make go-lint GO_MODULE=../path/to/module GO_PACKAGES=./internal/example
+```
+
+Replace `GO_MODULE` with the directory containing `go.mod` and
+`GO_PACKAGES` with the package to lint. `DIFF=true` previews formatting
+changes without writing files.
 
 The following command validates our golangci-lint configuration is valid:
 
