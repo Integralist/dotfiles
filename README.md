@@ -13,7 +13,7 @@ it shows what will change and asks `Continue? [y/N]`. Press Enter or answer
 `n` to stop without undoing completed stages.
 
 > [!TIP]
-> Run `make setup` (after installing `hunk` via the `Brewfile` below) to
+> Run `make setup` (after installing `hunk` from the [Brewfile](./Brewfile)) to
 > symlink all managed dotfiles and app configs individually (any existing files
 > are backed up with a warning showing the backup path) and install Hunk
 > extensions:
@@ -53,7 +53,9 @@ As of Dec 2024 I'm using [Ghostty](https://ghostty.org/).
 
 ## Tools
 
-There is a [`Brewfile`](./Brewfile) which can help you install any programs that were installed via Homebrew:
+`make bootstrap` sets up the Homebrew taps and installs the
+[`Brewfile`](./Brewfile) packages. To install just those packages, run these
+commands from the dotfiles checkout:
 
 ```shell
 brew tap jamesmontemagno/tiny-clips https://github.com/jamesmontemagno/tiny-clips
@@ -62,20 +64,14 @@ brew tap warrensbox/tap
 brew trust --cask jamesmontemagno/tiny-clips/tiny-clips 2>/dev/null || true
 brew trust --cask terraform-linters/tap/tflint 2>/dev/null || true
 brew trust --cask warrensbox/tap/tfswitch 2>/dev/null || true
-brew bundle install --file=~/code/dotfiles/Brewfile
+brew bundle install --file=Brewfile
 ```
 
-You can also regenerate it using:
+To overwrite the `Brewfile` with a snapshot of your currently installed
+Homebrew packages, run this from the dotfiles checkout:
 
 ```shell
 brew bundle dump --force
-brew tap jamesmontemagno/tiny-clips https://github.com/jamesmontemagno/tiny-clips
-brew tap terraform-linters/tap
-brew tap warrensbox/tap
-brew trust --cask jamesmontemagno/tiny-clips/tiny-clips 2>/dev/null || true
-brew trust --cask terraform-linters/tap/tflint 2>/dev/null || true
-brew trust --cask warrensbox/tap/tfswitch 2>/dev/null || true
-brew bundle install
 ```
 
 ### Global Node tools
@@ -125,41 +121,35 @@ ln -s ~/code/dotfiles/.local/bin/pi ~/.local/bin/pi
 - [alltomp3](https://alltomp3.org/): for backing up Spotify music.
 - [makemkv](https://makemkv.com/): rip DVDs and Blu-ray discs.
 
-## golangci-lint
+## Go tooling
 
-`make bootstrap` installs the tooling and links `go-fmt` and `go-lint` into
-`~/.local/bin`. With that directory on your `PATH`, run these from any
-directory containing `go.mod`, even if it has no `.golangci.yml`:
+`make bootstrap` installs the tools pinned in [`.mise.toml`](./.mise.toml)
+and links `go-fmt` and `go-lint` into `~/.local/bin`. With that directory on
+your `PATH`, run either wrapper from a directory containing `go.mod`. Both
+use the dotfiles linter configuration, even if the module has none.
 
 ```shell
-go-fmt                                  # Format all packages in place
-go-fmt DIFF=true                        # Preview formatting without writing
-go-lint                                 # Lint all packages without fixing
+go-fmt                                 # Format all packages in place
+go-fmt DIFF=true                       # Preview formatting without writing
+go-lint                                # Lint all packages without fixing
 go-lint GO_PACKAGES=./internal/example  # Lint one package
-go-lint FIX=true                        # Apply supported fixes
+go-lint FIX=true                       # Apply supported fixes
 go-fmt --help
 go-lint --help
 ```
 
-Both use the dotfiles configuration. Pass `GO_MODULE=../path/to/module` to
-target a different module.
-
-From the dotfiles directory, run these against another Go module:
+From the dotfiles checkout, run the Make targets directly:
 
 ```shell
-make go-fmt GO_MODULE=../path/to/module DIFF=true
-make go-lint GO_MODULE=../path/to/module GO_PACKAGES=./internal/example
+make go-fmt go-lint GO_MODULE=../path/to/module
+make go-hawk GO_MODULE=../path/to/module  # Check concurrency and resource lifecycles
+make go-vuln GO_MODULE=../path/to/module  # Check for known vulnerabilities
+make tools-verify                       # Validate the linter configuration
 ```
 
-Replace `GO_MODULE` with the directory containing `go.mod` and
-`GO_PACKAGES` with the package to lint. `DIFF=true` previews formatting
-changes without writing files.
-
-The following command validates our golangci-lint configuration is valid:
-
-```shell
-golangci-lint config verify -c ~/.golangci.yml
-```
+For wrappers and Go analysis targets, `GO_MODULE` selects the directory
+containing `go.mod`, and `GO_PACKAGES` narrows the check from all packages
+(`./...`) to a package or pattern.
 
 ## Android Phone Access
 
@@ -177,7 +167,9 @@ golangci-lint config verify -c ~/.golangci.yml
 > 2. Connect and Authorize:
 >
 > - Connect your phone via USB-C.
-> - A prompt should appear on your phone asking to "Allow USB debugging?". Check "Always allow..." and tap Allow.
+> - When your phone asks whether to allow USB debugging, select
+  "Always allow from this computer" and tap **Allow**. Run `adb devices`
+  to confirm the phone is listed as `device`, not `unauthorized`.
 
 ```bash
 brew install --cask android-platform-tools
@@ -185,12 +177,6 @@ adb devices
 adb shell ls -lh /sdcard/DCIM/Camera/
 adb pull /sdcard/DCIM/Camera/PXL_20260106_093830288.mp4 .
 ```
-
-> [!IMPORTANT]
-> You MUST authorize the device to have access to your phone.\
-> The first time you run `adb devices` you'll see a pop-up on your phone.\
-> Press to allow your laptop.\
-> Then the device will show as authorized.
 
 ### Pull all images to external drive
 
