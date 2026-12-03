@@ -1,2 +1,4 @@
 [tools]
 "aqua:golangci/golangci-lint" = "2.15.0"
+"go:github.com/kojah/gohawk" = "0.8.1"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.10.0"

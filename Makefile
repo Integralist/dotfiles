@@ -37,7 +37,7 @@ setup_links:  ## Symlink dotfiles into HOME (backs up existing files)
 
 # ─── Go tooling ────────────────────────────────────────────────────────────────
 
-.PHONY: go-fmt go-lint tools-install tools-verify
+.PHONY: go-fmt go-hawk go-lint go-vuln tools-install tools-verify
 go-fmt:  ## Format Go packages (opts: GO_MODULE, GO_PACKAGES, DIFF=true)
 	@test -f "$(strip $(GO_MODULE))/go.mod" || { echo "Set GO_MODULE to a directory containing go.mod." >&2; exit 1; }
 	mise exec -- sh -c 'cd "$$1" && shift && exec golangci-lint fmt "$$@"' sh \
@@ -47,6 +47,16 @@ go-lint:  ## Lint Go packages (opts: GO_MODULE, GO_PACKAGES, FIX=true)
 	@test -f "$(strip $(GO_MODULE))/go.mod" || { echo "Set GO_MODULE to a directory containing go.mod." >&2; exit 1; }
 	mise exec -- sh -c 'cd "$$1" && shift && exec golangci-lint run "$$@"' sh \
 		"$(strip $(GO_MODULE))" -c "$(CURDIR)/.golangci.yml" $(if $(filter true,$(FIX)),--fix) $(GO_PACKAGES)
+
+go-hawk:  ## Check Go concurrency and resource lifecycles (opts: GO_MODULE, GO_PACKAGES)
+	@test -f "$(strip $(GO_MODULE))/go.mod" || { echo "Set GO_MODULE to a directory containing go.mod." >&2; exit 1; }
+	mise exec -- sh -c 'cd "$$1" && shift && exec gohawk "$$@"' sh \
+		"$(strip $(GO_MODULE))" $(GO_PACKAGES)
+
+go-vuln:  ## Check Go code and dependencies for known vulnerabilities (opts: GO_MODULE, GO_PACKAGES)
+	@test -f "$(strip $(GO_MODULE))/go.mod" || { echo "Set GO_MODULE to a directory containing go.mod." >&2; exit 1; }
+	mise exec -- sh -c 'cd "$$1" && shift && exec govulncheck "$$@"' sh \
+		"$(strip $(GO_MODULE))" $(GO_PACKAGES)
 
 tools-install:  ## Install the pinned tools with mise
 	mise install
