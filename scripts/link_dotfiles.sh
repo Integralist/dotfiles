@@ -3,12 +3,23 @@ set -eu
 
 DOTFILES_DIR="${1:-$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)}"
 TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
+PREVIEW="${2:-}"
 
 link_entry() {
   src="$1"
   dest="$2"
   [ -e "$src" ] || return 0
   if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$src" ]; then
+    if [ "$PREVIEW" = --preview ]; then
+      printf '  Already linked: %s -> %s\n' "$dest" "$src"
+    fi
+    return 0
+  fi
+  if [ "$PREVIEW" = --preview ]; then
+    if [ -e "$dest" ] || [ -L "$dest" ]; then
+      printf '  Back up existing %s before linking\n' "$dest"
+    fi
+    printf '  Link %s -> %s\n' "$dest" "$src"
     return 0
   fi
   mkdir -p "$(dirname "$dest")"

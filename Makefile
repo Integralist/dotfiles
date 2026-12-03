@@ -22,16 +22,7 @@ sync_zsh:  ## Sync the ZSH shell configuration
 
 .PHONY: bootstrap
 bootstrap:  ## Install Homebrew packages, set up dotfiles, and install pinned tools
-	@command -v brew >/dev/null || { echo "Install Homebrew first: https://brew.sh/" >&2; exit 1; }
-	brew tap jamesmontemagno/tiny-clips https://github.com/jamesmontemagno/tiny-clips
-	brew tap terraform-linters/tap
-	brew tap warrensbox/tap
-	brew trust --cask jamesmontemagno/tiny-clips/tiny-clips
-	brew trust --cask terraform-linters/tap/tflint
-	brew trust --cask warrensbox/tap/tfswitch
-	brew bundle install --file=Brewfile
-	$(MAKE) setup
-	$(MAKE) tools-install
+	@sh scripts/bootstrap.sh "$(MAKE)"
 
 .PHONY: setup
 setup: setup_links setup_hunk  ## Symlink dotfiles and install Hunk extensions

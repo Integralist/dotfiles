@@ -8,7 +8,9 @@
 
 Bootstrap installs the [Brewfile](./Brewfile) packages (including mise), links
 the dotfiles, installs the Hunk extension, and installs the pinned tools.
-It stops with a setup hint if `brew` isn't on your `PATH`.
+It stops with a setup hint if `brew` isn't on your `PATH`. Before each stage,
+it shows what will change and asks `Continue? [y/N]`. Press Enter or answer
+`n` to stop without undoing completed stages.
 
 > [!TIP]
 > Run `make setup` (after installing `hunk` via the `Brewfile` below) to
