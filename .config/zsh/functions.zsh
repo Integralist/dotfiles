@@ -1029,7 +1029,7 @@ au() {
 				pi_provider_cost=$(LC_NUMERIC=C awk -v cost="$pi_provider_raw" 'BEGIN { printf "%.2f", cost }')
 				pi_other_sum=$(LC_NUMERIC=C awk -v sum="$pi_other_sum" -v cost="$pi_provider_cost" 'BEGIN { printf "%.2f", sum + cost }')
 				pi_other_count=$((pi_other_count + 1))
-				print -r -- "  ${c_pi}π Pi via $pi_provider:${c_reset} \$$pi_provider_cost"
+				print -r -- "  ${c_pi}π $pi_provider via Pi:${c_reset} \$$pi_provider_cost"
 			done <<< "$pi_other_rows"
 		fi
 		if (( pi_other_count > 0 )); then

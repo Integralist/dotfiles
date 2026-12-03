@@ -189,7 +189,7 @@ node() {
 }
 AU_FAIL=''
 output=$(au)
-[[ $output == *$'∑ Other AI (ccusage remainder): $9.89\n  π Pi via google-vertex: $6.50\n  π Pi via amazon-bedrock: $1.38\n  Other CLIs (codex, gemini): $2.01'* ]] || {
+[[ $output == *$'∑ Other AI (ccusage remainder): $9.89\n  π google-vertex via Pi: $6.50\n  π amazon-bedrock via Pi: $1.38\n  Other CLIs (codex, gemini): $2.01'* ]] || {
 	print -u2 "FAIL: missing Other AI provider and CLI breakdown:\n$output"
 	exit 1
 }
