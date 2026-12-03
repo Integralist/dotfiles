@@ -8,22 +8,10 @@
 
 Bootstrap installs the [Brewfile](./Brewfile) packages (including mise), links
 the dotfiles, installs the Hunk extension, and installs the pinned tools.
+It backs up existing files before linking and prints the backup paths.
 It stops with a setup hint if `brew` isn't on your `PATH`. Before each stage,
 it shows what will change and asks `Continue? [y/N]`. Press Enter or answer
 `n` to stop without undoing completed stages.
-
-> [!TIP]
-> Run `make setup` (after installing `hunk` from the [Brewfile](./Brewfile)) to
-> symlink all managed dotfiles and app configs individually (any existing files
-> are backed up with a warning showing the backup path) and install Hunk
-> extensions:
->
-> ```sh
-> make setup
-> ```
->
-> You can also run either step on its own with `make setup_links` or
-> `make setup_hunk` (`make setup_links` has no prerequisites).
 
 The ultimate source of truth is this dotfile repo, all other published content is likely stale. This includes...
 
