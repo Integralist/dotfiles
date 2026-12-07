@@ -921,10 +921,25 @@ au() {
 	today_compact=${today//-/}
 	local pi_copilot_script=${PI_COPILOT_COST_SCRIPT:-$HOME/.config/zsh/pi-copilot-cost.cjs}
 	local pi_sessions_dir=${PI_COPILOT_SESSIONS_DIR:-$HOME/.pi/agent/sessions}
+	local gemini_dir=${GEMINI_DATA_DIR:-$HOME/.gemini/tmp}
+	local staged_gemini_dir='' rel=''
 	tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/au.XXXXXX") || return 1
+
+	# ccusage reads every JSON/JSONL file under GEMINI_DATA_DIR regardless of
+	# --since; stage only files modified in the requested window.
+	if [[ -d $gemini_dir ]]; then
+		staged_gemini_dir="$tmpdir/gemini"
+		mkdir -p "$staged_gemini_dir" || { rm -rf "$tmpdir"; return 1 }
+		(cd -q "$gemini_dir" && find . -type f -newermt "$month_start 00:00:00" -print0 2>/dev/null) | while IFS= read -r -d '' rel; do
+			rel=${rel#./}
+			[[ $rel == */* ]] && mkdir -p "$staged_gemini_dir/${rel%/*}"
+			ln "$gemini_dir/$rel" "$staged_gemini_dir/$rel" 2>/dev/null || cp "$gemini_dir/$rel" "$staged_gemini_dir/$rel"
+		done
+	fi
 
 	(
 		setopt local_options no_err_exit
+		[[ -n $staged_gemini_dir ]] && export GEMINI_DATA_DIR="$staged_gemini_dir"
 		ccusage daily --json --since "$month_start" --until "$today" >"$tmpdir/all.json" 2>"$tmpdir/all.err"
 		print -r -- "$?" >"$tmpdir/all.status"
 	) &

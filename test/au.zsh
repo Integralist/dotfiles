@@ -235,6 +235,44 @@ output=$(au)
 }
 print 'PASS  au retries claude-usage up to 2 times before falling back'
 
+# Verify au stages only Gemini files modified on or after month_start.
+mkdir -p "$WS/gemini-old/proj/chats" "$WS/gemini-mixed/proj/chats"
+: > "$WS/gemini-old/proj/chats/session.json"
+touch -t 202609302359 "$WS/gemini-old/proj/chats/session.json"
+: > "$WS/gemini-mixed/proj/chats/old.json"
+touch -t 202609302359 "$WS/gemini-mixed/proj/chats/old.json"
+: > "$WS/gemini-mixed/proj/chats/new.json"
+touch -t 202610011200 "$WS/gemini-mixed/proj/chats/new.json"
+GEMINI_ENV_LOG=$WS/gemini-env
+claude-usage() {
+	print -r -- '$3.50 of $10.00 spent'
+}
+ccusage() {
+	if [[ "$*" == *claude\ daily* ]]; then
+		print -r -- '{"daily":[{"period":"2026-10-20","totalCost":2}],"totals":{"totalCost":2}}'
+	elif [[ "$*" == *copilot\ daily* ]]; then
+		print -r -- '{"daily":[{"date":"2026-10-20","totalCost":1.25}],"totals":{"totalCost":1.25}}'
+	else
+		local files=''
+		[[ -n ${GEMINI_DATA_DIR:-} && -d $GEMINI_DATA_DIR ]] && files=$(cd "$GEMINI_DATA_DIR" && find . -type f | sort | paste -sd, -)
+		print -r -- "${GEMINI_DATA_DIR:-}|$files" > "$GEMINI_ENV_LOG"
+		print -r -- '{"daily":[{"period":"2026-10-20","totalCost":5.25}],"totals":{"totalCost":15.25}}'
+	fi
+}
+GEMINI_DATA_DIR=$WS/gemini-old au >/dev/null
+seen_old=$(<"$GEMINI_ENV_LOG")
+[[ -n ${seen_old%|*} && ${seen_old%|*} != "$WS/gemini-old" && -z ${seen_old#*|} ]] || {
+	print -u2 "FAIL: expected empty GEMINI_DATA_DIR override when no Gemini files changed since month_start, got '$seen_old'"
+	exit 1
+}
+GEMINI_DATA_DIR=$WS/gemini-mixed au >/dev/null
+seen_mixed=$(<"$GEMINI_ENV_LOG")
+[[ -n ${seen_mixed%|*} && ${seen_mixed%|*} != "$WS/gemini-mixed" && ${seen_mixed#*|} == './proj/chats/new.json' ]] || {
+	print -u2 "FAIL: expected staged GEMINI_DATA_DIR with only recent Gemini files, got '$seen_mixed'"
+	exit 1
+}
+print 'PASS  au stages only recent Gemini files into GEMINI_DATA_DIR'
+
 # Exercise interactive job control and spinner redraws in a pseudo-terminal.
 TTY_SCRIPT=$WS/terminal.zsh
 TTY_LOG=$WS/terminal.log
