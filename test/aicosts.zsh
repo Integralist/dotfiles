@@ -43,16 +43,25 @@ output=$(aicosts 1)
 	exit 1
 }
 model_table=${output#*'Per-model breakdown:'}
-[[ $model_table == *'Date'* && $model_table == *'Model'* && $model_table == *'Cost (USD)'* ]] || {
+[[ $model_table == *'Date'* && $model_table == *'Model'* && $model_table == *'Harness'* && $model_table == *'Cost (USD)'* ]] || {
 	print -u2 'FAIL: missing per-model table headers'
+	exit 1
+}
+header_line=${model_table%%$'\n'*}
+[[ $header_line == *Date*Model*Harness*'Cost (USD)'* ]] || {
+	print -u2 "FAIL: unexpected column order in header: $header_line"
 	exit 1
 }
 [[ $model_table != *'Input'* && $model_table != *'Output'* && $model_table != *'Cache Create'* && $model_table != *'Total Tokens'* ]] || {
 	print -u2 'FAIL: per-model table includes unrequested columns'
 	exit 1
 }
-[[ $model_table == *'[pi] gemini-4-argon'* && $model_table == *'[pi] gpt-6.1-sol'* && $model_table == *'$0.12'* && $model_table == *'$1.23'* ]] || {
-	print -u2 'FAIL: missing model rows or rounded costs'
+[[ $model_table != *'[pi]'* ]] || {
+	print -u2 'FAIL: Model column should not include [pi] prefix when Harness column is shown'
+	exit 1
+}
+[[ $model_table == *'gemini-4-argon'* && $model_table == *'gpt-6.1-sol'* && $model_table == *'pi'* && $model_table == *'$0.12'* && $model_table == *'$1.23'* ]] || {
+	print -u2 'FAIL: missing model rows, harness, or rounded costs'
 	exit 1
 }
 [[ $model_table == *'$1.36 (daily subtotal)'* && $model_table == *'$3.00 (daily subtotal)'* && $model_table == *'$4.36 (grand total)'* ]] || {
@@ -93,6 +102,108 @@ single_day_output=$(aicosts 1)
 single_day_separators=$(print -r -- "$single_day_output" | grep -c '^----------' || true)
 [[ $single_day_separators == 0 ]] || {
 	print -u2 "FAIL: single-day output should have no separators, got $single_day_separators"
+	exit 1
+}
+
+: > "$CALLS"
+ccusage() {
+	print -r -- "$*" >> "$CALLS"
+	print -r -- '{"daily":[{"period":"2026-10-30","metadata":{"agents":["copilot","pi"]},"modelBreakdowns":[{"modelName":"[pi] gpt-6.2-sol","cost":2.56},{"modelName":"gpt-6.1-sol","cost":0.14},{"modelName":"gpt-6-luna","cost":0.01}]}]}'
+}
+copilot_pi_output=$(aicosts 1)
+[[ $(grep -Fxc 'daily --json --since 2026-10-29 --until 2026-10-30' "$CALLS") == 1 && $(wc -l < "$CALLS" | tr -d ' ') == 1 ]] || {
+	print -u2 'FAIL: single unprefixed harness day should only invoke ccusage daily once'
+	exit 1
+}
+[[ $copilot_pi_output == *'gpt-6.2-sol'*'pi'*'$2.56'* && $copilot_pi_output == *'gpt-6.1-sol'*'copilot'*'$0.14'* && $copilot_pi_output == *'gpt-6-luna'*'copilot'*'$0.01'* ]] || {
+	print -u2 'FAIL: single unprefixed harness (copilot) was not attributed in Harness column'
+	exit 1
+}
+
+: > "$CALLS"
+ccusage() {
+	print -r -- "$*" >> "$CALLS"
+	case "$1" in
+		daily)
+			print -r -- '{"daily":[{"period":"2026-10-30","metadata":{"agents":["claude","copilot","pi"]},"modelBreakdowns":[{"modelName":"[pi] gpt-6.2-sol","cost":2.56},{"modelName":"claude-opus-5-5","cost":0.28},{"modelName":"claude-sonnet-5.5","cost":0.30},{"modelName":"gpt-6-luna","cost":0.01}]}]}'
+			;;
+		claude)
+			print -r -- '{"daily":[{"date":"2026-10-30","modelBreakdowns":[{"modelName":"claude-opus-5-5","cost":0.28},{"modelName":"claude-sonnet-5.5","cost":0.10}],"modelsUsed":["claude-opus-5-5","claude-sonnet-5.5"]}]}'
+			;;
+		copilot)
+			print -r -- '{"daily":[{"date":"2026-10-30","modelsUsed":["claude-sonnet-5.5","gpt-6-luna"]}]}'
+			;;
+		*)
+			return 1
+			;;
+	esac
+}
+multi_harness_output=$(aicosts 1)
+[[ $(grep -Fxc 'claude daily --json --breakdown --since 20261029 --until 20261030' "$CALLS") == 1 ]] || {
+	print -u2 'FAIL: multi-harness day did not query ccusage claude daily with --breakdown and compact dates'
+	exit 1
+}
+[[ $(grep -Fxc 'copilot daily --json --offline --since 2026-10-29 --until 2026-10-30' "$CALLS") == 1 ]] || {
+	print -u2 'FAIL: multi-harness day did not query ccusage copilot daily with --offline'
+	exit 1
+}
+[[ $multi_harness_output == *'gpt-6.2-sol'*'pi'*'$2.56'* && $multi_harness_output == *'claude-opus-5-5'*'claude'*'$0.28'* && $multi_harness_output == *'claude-sonnet-5.5'*'claude'*'$0.10'* && $multi_harness_output == *'claude-sonnet-5.5'*'copilot'*'$0.20'* && $multi_harness_output == *'gpt-6-luna'*'copilot'*'$0.01'* && $multi_harness_output == *'$3.15 (daily subtotal)'* ]] || {
+	print -u2 'FAIL: multi-harness output did not resolve or split harnesses properly'
+	exit 1
+}
+
+ccusage() {
+	case "$1" in
+		daily)
+			print -r -- '{"daily":[{"period":"2026-10-30","metadata":{"agents":["claude","copilot"]},"modelBreakdowns":[{"modelName":"claude-opus-5-5","cost":0.28},{"modelName":"gpt-6-luna","cost":0.01}]}]}'
+			;;
+		claude)
+			print -r -- '{"daily":[{"date":"2026-10-30","modelBreakdowns":[{"modelName":"claude-opus-5-5","cost":0.28}],"modelsUsed":["claude-opus-5-5"]}]}'
+			;;
+		copilot)
+			return 1
+			;;
+	esac
+}
+fallback_output=$(aicosts 1)
+[[ $fallback_output == *'claude-opus-5-5'*'claude'*'$0.28'* && $fallback_output == *'gpt-6-luna'*'copilot'*'$0.01'* ]] || {
+	print -u2 'FAIL: failed per-agent report should fall back to remaining unprefixed harness'
+	exit 1
+}
+
+ccusage() {
+	print -r -- '{"daily":[{"period":"2026-10-30","modelBreakdowns":[{"modelName":"mystery-model","cost":0.50}]}]}'
+}
+unknown_output=$(aicosts 1)
+[[ $unknown_output == *'mystery-model'*'unknown'*'$0.50'* ]] || {
+	print -u2 'FAIL: unprefixed model without metadata.agents should fall back to unknown harness'
+	exit 1
+}
+
+mkdir -p "$WS/gemini-old/proj/chats" "$WS/gemini-mixed/proj/chats"
+: > "$WS/gemini-old/proj/chats/session.json"
+touch -t 202610282359 "$WS/gemini-old/proj/chats/session.json"
+: > "$WS/gemini-mixed/proj/chats/old.json"
+touch -t 202610282359 "$WS/gemini-mixed/proj/chats/old.json"
+: > "$WS/gemini-mixed/proj/chats/new.json"
+touch -t 202610291200 "$WS/gemini-mixed/proj/chats/new.json"
+GEMINI_ENV_LOG=$WS/gemini-env
+ccusage() {
+	local files=''
+	[[ -n ${GEMINI_DATA_DIR:-} && -d $GEMINI_DATA_DIR ]] && files=$(cd "$GEMINI_DATA_DIR" && find . -type f | sort | paste -sd, -)
+	print -r -- "${GEMINI_DATA_DIR:-}|$files" > "$GEMINI_ENV_LOG"
+	print -r -- '{"daily":[{"period":"2026-10-30","modelBreakdowns":[{"modelName":"[pi] gpt-6.2-sol","cost":1.00}]}]}'
+}
+GEMINI_DATA_DIR=$WS/gemini-old aicosts 1 >/dev/null
+seen_old=$(<"$GEMINI_ENV_LOG")
+[[ -n ${seen_old%|*} && ${seen_old%|*} != "$WS/gemini-old" && -z ${seen_old#*|} ]] || {
+	print -u2 "FAIL: expected empty GEMINI_DATA_DIR override when no Gemini files changed since since_date, got '$seen_old'"
+	exit 1
+}
+GEMINI_DATA_DIR=$WS/gemini-mixed aicosts 1 >/dev/null
+seen_mixed=$(<"$GEMINI_ENV_LOG")
+[[ -n ${seen_mixed%|*} && ${seen_mixed%|*} != "$WS/gemini-mixed" && ${seen_mixed#*|} == './proj/chats/new.json' ]] || {
+	print -u2 "FAIL: expected staged GEMINI_DATA_DIR with only recent Gemini files, got '$seen_mixed'"
 	exit 1
 }
 

@@ -649,7 +649,10 @@ aicosts() {
 	local reports_dir json_pid json_status format_status
 	local interactive_spinner=0 frame=1 spin
 	local c_reset='' c_bold='' c_header='' c_subtotal='' c_grand=''
-	local -a frames
+	local -a frames extra_agents agent_pids
+	local agent since_compact today_compact agent_map_file pending_agents
+	local gemini_dir=${GEMINI_DATA_DIR:-$HOME/.gemini/tmp}
+	local staged_gemini_dir='' rel=''
 	frames=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
 	if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
 		c_reset=$'\033[0m'
@@ -661,8 +664,21 @@ aicosts() {
 	setopt local_options no_err_exit no_err_return no_monitor pipefail
 	reports_dir=$(mktemp -d "${TMPDIR:-/tmp}/aicosts.XXXXXX") || return 1
 
+	# ccusage reads every JSON/JSONL file under GEMINI_DATA_DIR regardless of
+	# --since; stage only files modified in the requested window.
+	if [[ -d $gemini_dir ]]; then
+		staged_gemini_dir="$reports_dir/gemini"
+		mkdir -p "$staged_gemini_dir" || { rm -rf "$reports_dir"; return 1 }
+		(cd -q "$gemini_dir" && find . -type f -newermt "$since_date 00:00:00" -print0 2>/dev/null) | while IFS= read -r -d '' rel; do
+			rel=${rel#./}
+			[[ $rel == */* ]] && mkdir -p "$staged_gemini_dir/${rel%/*}"
+			ln "$gemini_dir/$rel" "$staged_gemini_dir/$rel" 2>/dev/null || cp "$gemini_dir/$rel" "$staged_gemini_dir/$rel"
+		done
+	fi
+
 	(
 		setopt local_options no_err_exit no_err_return
+		[[ -n $staged_gemini_dir ]] && export GEMINI_DATA_DIR="$staged_gemini_dir"
 		ccusage daily --json --since "$since_date" --until "$today_date" >"$reports_dir/models.json" 2>"$reports_dir/models.err"
 		print -r -- "$?" >"$reports_dir/models.status"
 	) &
@@ -680,40 +696,144 @@ aicosts() {
 		fi
 		sleep 0.1
 	done
-	if (( interactive_spinner )); then
-		printf '\r\033[K' >&2
-	fi
 	wait "$json_pid" 2>/dev/null || true
 	json_status=$(<"$reports_dir/models.status")
 	if (( json_status != 0 )); then
+		if (( interactive_spinner )); then
+			printf '\r\033[K' >&2
+		fi
 		cat "$reports_dir/models.err" >&2
 		rm -rf "$reports_dir"
 		return 1
 	fi
 
-	jq -r '
+	extra_agents=(${(f)"$(jq -r '
+		[.daily[]? |
+			([.modelBreakdowns[]? | .modelName | capture("^\\[(?<h>[^\\]]+)\\]\\s*") | .h] | unique) as $prefixed |
+			((.metadata.agents // []) - $prefixed) as $unprefixed |
+			select(($unprefixed | length) > 1 and any(.modelBreakdowns[]?; (.modelName | test("^\\[[^\\]]+\\]\\s*") | not))) |
+			$unprefixed[]
+		] | unique | .[]
+	' "$reports_dir/models.json" 2>/dev/null)"})
+
+	if (( ${#extra_agents} > 0 )); then
+		since_compact=${since_date//-/}
+		today_compact=${today_date//-/}
+		for agent in $extra_agents; do
+			(
+				setopt local_options no_err_exit no_err_return
+				[[ -n $staged_gemini_dir ]] && export GEMINI_DATA_DIR="$staged_gemini_dir"
+				if [[ $agent == claude ]]; then
+					ccusage claude daily --json --breakdown --since "$since_compact" --until "$today_compact" >"$reports_dir/agent-$agent.json" 2>"$reports_dir/agent-$agent.err"
+				else
+					ccusage "$agent" daily --json --offline --since "$since_date" --until "$today_date" >"$reports_dir/agent-$agent.json" 2>"$reports_dir/agent-$agent.err"
+				fi
+				print -r -- "$?" >"$reports_dir/agent-$agent.status"
+			) &
+			agent_pids+=($!)
+		done
+
+		while true; do
+			pending_agents=0
+			for agent in $extra_agents; do
+				if [[ ! -f "$reports_dir/agent-$agent.status" ]]; then
+					pending_agents=1
+					break
+				fi
+			done
+			(( pending_agents == 0 )) && break
+			if (( interactive_spinner )); then
+				frame=$((frame % ${#frames} + 1))
+				spin=${frames[$frame]}
+				printf '\r\033[K%s Calculating AI costs...' "$spin" >&2
+			fi
+			sleep 0.1
+		done
+		wait "${agent_pids[@]}" 2>/dev/null || true
+	fi
+
+	if (( interactive_spinner )); then
+		printf '\r\033[K' >&2
+	fi
+
+	agent_map_file="$reports_dir/agent-map.json"
+	print -r -- '{}' >"$agent_map_file"
+	for agent in $extra_agents; do
+		if [[ -f "$reports_dir/agent-$agent.status" && $(<"$reports_dir/agent-$agent.status") == 0 ]]; then
+			jq --arg agent "$agent" --slurpfile rep "$reports_dir/agent-$agent.json" '.[$agent] = $rep[0]' "$agent_map_file" >"$agent_map_file.tmp" 2>/dev/null \
+				&& mv "$agent_map_file.tmp" "$agent_map_file" \
+				|| rm -f "$agent_map_file.tmp"
+		fi
+	done
+
+	jq -r --slurpfile agents "$agent_map_file" '
 		def usd:
 			(.*100 | round) as $cents
 			| "$" + (($cents / 100 | floor | tostring) + "." + (($cents % 100 | tostring) | if length == 1 then "0" + . else . end));
 		def rule($width): [range(0; $width)] | map("-") | join("");
 		def spaces($width): [range(0; $width)] | map(" ") | join("");
-		.daily as $days
-		| (([14] + [$days[] | .modelBreakdowns[]? | (.modelName | length)]) | max) as $model_width
+		def agent_models($rep; $day_date):
+			[($rep.daily // [])[] | select((.date // .period) == $day_date) | ((.modelsUsed // []) + [(.modelBreakdowns // [])[]? | .modelName] + ((.models // {}) | keys))[]] | unique;
+		def claude_model_cost($rep; $day_date; $model):
+			[($rep.daily // [])[] | select((.date // .period) == $day_date) | (.modelBreakdowns // [])[]? | select(.modelName == $model) | .cost] | add;
+		def resolve_day($day; $agent_map):
+			($day.period) as $date
+			| ($day.modelBreakdowns // []) as $breakdowns
+			| ([$breakdowns[] | .modelName | capture("^\\[(?<h>[^\\]]+)\\]\\s*") | .h] | unique) as $prefixed
+			| (($day.metadata.agents // []) - $prefixed) as $unprefixed
+			| [$unprefixed[] | select($agent_map[.] != null)] as $available_unprefixed
+			| ($unprefixed - $available_unprefixed) as $missing_unprefixed
+			| [
+				$breakdowns[] | . as $item
+				| (if ($item.modelName | test("^\\[[^\\]]+\\]\\s*")) then ($item.modelName | capture("^\\[(?<h>[^\\]]+)\\]\\s*(?<m>.*)$")) else null end) as $cap
+				| if $cap != null then
+					{ date: $date, model: $cap.m, harness: $cap.h, cost: $item.cost }
+				elif ($unprefixed | length) == 1 then
+					{ date: $date, model: $item.modelName, harness: $unprefixed[0], cost: $item.cost }
+				else
+					([$available_unprefixed[] | select((agent_models($agent_map[.]; $date) | index($item.modelName)) != null)]) as $matches
+					| if ($matches | length) == 0 then
+						if ($missing_unprefixed | length) == 1 then
+							{ date: $date, model: $item.modelName, harness: $missing_unprefixed[0], cost: $item.cost }
+						elif ($unprefixed | length) > 0 then
+							{ date: $date, model: $item.modelName, harness: ($unprefixed | join("+")), cost: $item.cost }
+						else
+							{ date: $date, model: $item.modelName, harness: "unknown", cost: $item.cost }
+						end
+					elif ($matches | index("claude")) != null and ($matches | length) > 1 then
+						(claude_model_cost($agent_map["claude"]; $date; $item.modelName) // 0) as $claude_cost
+						| ($item.cost - $claude_cost) as $remainder
+						| ($matches - ["claude"]) as $others
+						| (
+							{ date: $date, model: $item.modelName, harness: "claude", cost: $claude_cost },
+							(if $remainder > 0.000001 then { date: $date, model: $item.modelName, harness: ($others | join("+")), cost: $remainder } else empty end)
+						)
+					else
+						{ date: $date, model: $item.modelName, harness: ($matches | join("+")), cost: $item.cost }
+					end
+				end
+			];
+		($agents[0] // {}) as $agent_map
+		| (.daily // []) as $days
+		| [$days[] | resolve_day(.; $agent_map)] as $days_rows
+		| (([14] + [$days_rows[][] | (.model | length)]) | max) as $model_width
+		| (([7] + [$days_rows[][] | (.harness | length)]) | max) as $harness_width
 		| (
-			[["Date", "Model", "Cost (USD)"]]
+			[["Date", "Model", "Harness", "Cost (USD)"]]
 			+ (
-				reduce range(0; ($days | length)) as $i
+				reduce range(0; ($days_rows | length)) as $i
 					([]; . + (
-						($days[$i].modelBreakdowns // [] | map([
-							$days[$i].period,
-							.modelName,
+						($days_rows[$i] | map([
+							.date,
+							.model,
+							.harness,
 							(.cost | usd)
 						]))
-						+ [[spaces(10), spaces($model_width), (((($days[$i].modelBreakdowns // [] | map(.cost) | add) // 0) | usd) + " (daily subtotal) 📅")]]
-						+ (if $i < ($days | length) - 1 then [[rule(10), rule($model_width), rule(10)]] else [] end)
+						+ [[spaces(10), spaces($model_width), spaces($harness_width), (((($days_rows[$i] | map(.cost) | add) // 0) | usd) + " (daily subtotal) 📅")]]
+						+ (if $i < ($days_rows | length) - 1 then [[rule(10), rule($model_width), rule($harness_width), rule(10)]] else [] end)
 					))
 			)
-			+ (if ($days | length) > 1 then [[rule(10), rule($model_width), rule(10)], [spaces(10), spaces($model_width), (((($days | map((.modelBreakdowns // [] | map(.cost) | add) // 0) | add) // 0) | usd) + " (grand total) 🏁")]] else [] end)
+			+ (if ($days_rows | length) > 1 then [[rule(10), rule($model_width), rule($harness_width), rule(10)], [spaces(10), spaces($model_width), spaces($harness_width), (((($days_rows | flatten(1) | map(.cost) | add) // 0) | usd) + " (grand total) 🏁")]] else [] end)
 		) | .[] | @tsv
 	' "$reports_dir/models.json" | column -t -s $'\t' | awk \
 		-v bold="$c_bold" -v header="$c_header" -v subtotal="$c_subtotal" \
