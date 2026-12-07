@@ -141,6 +141,31 @@ For wrappers and Go analysis targets, `GO_MODULE` selects the directory
 containing `go.mod`, and `GO_PACKAGES` narrows the check from all packages
 (`./...`) to a package or pattern.
 
+### Advisory Go lint in GitHub Actions
+
+[`templates/github/workflows/go-lint-advisory.yml`](./templates/github/workflows/go-lint-advisory.yml)
+is a copy-ready workflow that runs `golangci-lint` on changed lines only and
+reports findings as inline PR warnings without failing CI.
+
+To adopt it in a Go repository:
+
+1. Copy [`.golangci.yml`](./.golangci.yml) to the repository root.
+2. Pin `golangci-lint` (and Go via `go.mod`) in the repository's `.mise.toml`:
+
+   ```toml
+   [tools]
+   "aqua:golangci/golangci-lint" = "2.15.0"
+
+   [settings]
+   idiomatic_version_file_enable_tools = ["go"]
+   ```
+
+3. Copy
+   [`templates/github/workflows/go-lint-advisory.yml`](./templates/github/workflows/go-lint-advisory.yml)
+   to `.github/workflows/go-lint-advisory.yml` (or paste its lint step into an
+   existing Go CI job that checks out with `fetch-depth: 0`). For multi-module
+   repositories, list each module directory in `GO_MODULES`.
+
 ## Android Phone Access
 
 > [!IMPORTANT]

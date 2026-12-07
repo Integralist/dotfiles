@@ -1,0 +1,134 @@
+# Advisory Go lint workflow (changed lines only).
+#
+# Reports golangci-lint findings as inline PR warning annotations and a job
+# summary without failing CI. Requires only `contents: read` (no PR write
+# permissions).
+#
+# Copy into a Go repository at `.github/workflows/go-lint-advisory.yml` along
+# with `.golangci.yml` and a `.mise.toml` that pins `golangci-lint` (and Go,
+# either explicitly or via `idiomatic_version_file_enable_tools = ["go"]`).
+#
+# To embed this inside an existing Go CI job instead of running a standalone
+# workflow, copy the `Run Go lint (changed lines, advisory)` step and ensure
+# `actions/checkout` uses `fetch-depth: 0`.
+name: Go lint (advisory)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: go-lint-advisory-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  go-lint:
+    name: Go lint (advisory)
+    # Swap for a self-hosted runner (e.g. forge-arm64-small) if needed.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          # Full history is required so `golangci-lint --new-from-rev=$BASE_SHA`
+          # can diff against the PR base (or prior push) commit.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install tools pinned in .mise.toml
+        uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        with:
+          # Set to true on GitHub-hosted runners if you want mise tool caching.
+          cache: false
+
+      - name: Run Go lint (changed lines, advisory)
+        # Non-blocking: exits non-zero when findings exist so the step flags a
+        # warning, while `continue-on-error: true` keeps the workflow green.
+        continue-on-error: true
+        shell: bash
+        env:
+          # Commit to diff against (PR base commit, or prior commit on push).
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          # Space- or newline-separated Go module directories to lint.
+          GO_MODULES: .
+          # Path to the golangci-lint v2 config file, relative to repo root.
+          GOLANGCI_LINT_CONFIG: .golangci.yml
+        run: |
+          set -euo pipefail
+
+          if ! command -v golangci-lint >/dev/null 2>&1; then
+            echo "::warning::go-lint: golangci-lint not installed; skipping advisory lint"
+            exit 0
+          fi
+
+          if [ -z "${BASE_SHA}" ] \
+            || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ] \
+            || ! git rev-parse --verify "${BASE_SHA}^{commit}" >/dev/null 2>&1; then
+            echo "::notice::go-lint: no resolvable BASE_SHA; skipping diff-only lint"
+            exit 0
+          fi
+
+          case "${GOLANGCI_LINT_CONFIG}" in
+            /*) config_path="${GOLANGCI_LINT_CONFIG}" ;;
+            *) config_path="$(pwd)/${GOLANGCI_LINT_CONFIG}" ;;
+          esac
+
+          out="$(mktemp)"
+          trap 'rm -f "${out}"' EXIT
+
+          status=0
+          while IFS= read -r mod; do
+            [ -n "${mod}" ] || continue
+            echo "==> golangci-lint run (${mod})" >> "${out}"
+            (
+              cd "${mod}" &&
+                golangci-lint run \
+                  -c "${config_path}" \
+                  --new-from-rev="${BASE_SHA}" \
+                  --output.text.colors=false \
+                  --output.text.print-issued-lines=false \
+                  ./...
+            ) >> "${out}" 2>&1 || status=$?
+          done < <(printf '%s\n' "${GO_MODULES}" | tr ' \t' '\n')
+
+          cat "${out}"
+
+          if [ "${status}" -ne 0 ]; then
+            {
+              echo "### Advisory Go lint findings (changed lines)"
+              echo ""
+              echo '```text'
+              cat "${out}"
+              echo '```'
+            } >> "${GITHUB_STEP_SUMMARY}"
+
+            awk '
+              /^==> golangci-lint run \(/ {
+                mod = $4
+                gsub(/[()]/, "", mod)
+                sub(/^\.\//, "", mod)
+                next
+              }
+              /^[^[:space:]]+:[0-9]+(:[0-9]+)?: / {
+                loc = $1
+                sub(/:$/, "", loc)
+                n = split(loc, a, ":")
+                file = a[1]
+                if (mod != "." && mod != "" && index(file, mod "/") != 1) {
+                  file = mod "/" file
+                }
+                sub(/^[^ ]+ /, "")
+                if (n >= 3) {
+                  printf "::warning file=%s,line=%s,col=%s::%s\n", file, a[2], a[3], $0
+                } else {
+                  printf "::warning file=%s,line=%s::%s\n", file, a[2], $0
+                }
+              }
+            ' "${out}"
+            exit "${status}"
+          fi
