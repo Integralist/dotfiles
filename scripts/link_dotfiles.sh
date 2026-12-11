@@ -39,11 +39,12 @@ done
 
 for src in "$DOTFILES_DIR/.config"/*; do
   name="$(basename "$src")"
-  case "$name" in README.md|hunk) continue ;; esac
+  case "$name" in README.md|hunk|herdr-app) continue ;; esac
   link_entry "$src" "$HOME/.config/$name"
 done
 
 link_entry "$DOTFILES_DIR/.config/hunk/config.toml" "$HOME/.config/hunk/config.toml"
+link_entry "$DOTFILES_DIR/.config/herdr-app/keys.json" "$HOME/.config/herdr-app/keys.json"
 
 for src in "$DOTFILES_DIR/.local/bin"/*; do
   link_entry "$src" "$HOME/.local/bin/$(basename "$src")"
