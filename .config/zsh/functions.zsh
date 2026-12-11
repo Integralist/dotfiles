@@ -654,7 +654,7 @@ aicosts() {
 	local gemini_dir=${GEMINI_DATA_DIR:-$HOME/.gemini/tmp}
 	local staged_gemini_dir='' rel=''
 	frames=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
-	if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+	if [[ ( -t 1 || -n ${CLICOLOR_FORCE:-} ) && -z ${NO_COLOR:-} ]]; then
 		c_reset=$'\033[0m'
 		c_bold=$'\033[1m'
 		c_header=$'\033[38;5;81m'

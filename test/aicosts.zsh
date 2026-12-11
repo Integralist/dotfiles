@@ -85,6 +85,17 @@ separator_count=$(print -r -- "$model_table" | grep -c '^----------' || true)
 	exit 1
 }
 
+forced_output=$(CLICOLOR_FORCE=1 aicosts 1)
+[[ $forced_output == *$'\033[1m\033[38;5;81mDate'* && $forced_output == *$'\033[1m\033[38;5;220m'*'(daily subtotal)'* && $forced_output == *$'\033[1m\033[38;5;83m'*'(grand total)'* ]] || {
+	print -u2 'FAIL: CLICOLOR_FORCE should color output even when it is not a terminal'
+	exit 1
+}
+forced_no_color=$(CLICOLOR_FORCE=1 NO_COLOR=1 aicosts 1)
+[[ $forced_no_color != *$'\033['* ]] || {
+	print -u2 'FAIL: NO_COLOR should win over CLICOLOR_FORCE'
+	exit 1
+}
+
 AICOSTS_FAIL_JSON=1
 if output=$(aicosts 1 2>/dev/null); then
 	print -u2 'FAIL: returned success when the JSON breakdown report failed'

@@ -45,6 +45,7 @@ done
 
 link_entry "$DOTFILES_DIR/.config/hunk/config.toml" "$HOME/.config/hunk/config.toml"
 link_entry "$DOTFILES_DIR/.config/herdr-app/keys.json" "$HOME/.config/herdr-app/keys.json"
+link_entry "$DOTFILES_DIR/.config/herdr-app/mods/aicosts" "$HOME/.config/herdr-app/mods/aicosts"
 
 for src in "$DOTFILES_DIR/.local/bin"/*; do
   link_entry "$src" "$HOME/.local/bin/$(basename "$src")"
