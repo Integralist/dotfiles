@@ -90,6 +90,18 @@ first_line=${output%%$'\n'*}
 }
 print 'PASS  au calculates all four sections from month-to-date reports'
 
+forced_output=$(CLICOLOR_FORCE=1 au)
+[[ $forced_output == *$'\033[1m\033[38;5;81mTotal AI costs to date:'* && $forced_output == *$'\033[38;5;83m'*'GitHub Copilot'* && $forced_output == *$'\033[2mCopilot CLI:'* ]] || {
+	print -u2 'FAIL: CLICOLOR_FORCE should color au output even when it is not a terminal'
+	exit 1
+}
+forced_no_color=$(CLICOLOR_FORCE=1 NO_COLOR=1 au)
+[[ $forced_no_color != *$'\033['* ]] || {
+	print -u2 'FAIL: NO_COLOR should win over CLICOLOR_FORCE'
+	exit 1
+}
+print 'PASS  au colors piped output only when CLICOLOR_FORCE is set'
+
 AU_FAIL=copilot-limit
 unsetopt err_exit
 output=$(au 2>&1); rc=$?

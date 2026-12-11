@@ -901,7 +901,7 @@ au() {
 	setopt local_options no_err_exit no_monitor pipefail
 
 	local c_reset='' c_bold='' c_total='' c_copilot='' c_claude='' c_pi='' c_day='' c_warning='' c_detail=''
-	if [[ -t 1 && -z ${NO_COLOR:-} ]]; then
+	if [[ ( -t 1 || -n ${CLICOLOR_FORCE:-} ) && -z ${NO_COLOR:-} ]]; then
 		c_reset=$'\033[0m'
 		c_bold=$'\033[1m'
 		c_total=$'\033[38;5;81m'
