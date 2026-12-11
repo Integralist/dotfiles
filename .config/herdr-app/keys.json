@@ -71,5 +71,8 @@
     "cmd-left": "send:\u0001",
     "cmd-right": "send:\u0005",
     "cmd-backspace": "send:\u0015"
+  },
+  "layout:main-aicosts": {
+    "cmd-j": "layout.toggle:aicosts"
   }
 }

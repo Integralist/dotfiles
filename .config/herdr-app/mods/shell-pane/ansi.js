@@ -1,8 +1,10 @@
-// Turns aicosts' ANSI output into styled runs a mod can draw.
-// Understands SGR 0 (reset), 1 (bold) and 38;5;N (256-colour foreground).
-// Every other escape sequence is dropped, so stray codes never show as junk.
+// Turns coloured shell output into styled runs a mod can draw.
+// Understands SGR 0 (reset), 1 (bold), 2 (dim), 22 (normal intensity) and
+// 38;5;N (256-colour foreground). Every other escape sequence is dropped, so
+// stray codes never show as junk.
 const CUBE = [0, 95, 135, 175, 215, 255];
 const hex = (n) => n.toString(16).padStart(2, "0");
+const PLAIN = { color: null, bold: false, dim: false };
 
 // xterm 256-colour index to "#rrggbb". Entries 0-15 depend on the terminal's
 // theme, so they are not mapped (null: keep the default text colour).
@@ -21,7 +23,7 @@ export function xterm256(n) {
 
 export function parseAnsiLine(line) {
   const runs = [];
-  let style = { color: null, bold: false };
+  let style = PLAIN;
   let last = 0;
   const push = (text) => {
     if (text) runs.push({ text, ...style });
@@ -33,9 +35,13 @@ export function parseAnsiLine(line) {
     const codes = m[1] === "" ? [0] : m[1].split(";").map(Number);
     for (let i = 0; i < codes.length; i++) {
       if (codes[i] === 0) {
-        style = { color: null, bold: false };
+        style = PLAIN;
       } else if (codes[i] === 1) {
         style = { ...style, bold: true };
+      } else if (codes[i] === 2) {
+        style = { ...style, dim: true };
+      } else if (codes[i] === 22) {
+        style = { ...style, bold: false, dim: false };
       } else if (codes[i] === 38 && codes[i + 1] === 5) {
         style = { ...style, color: xterm256(codes[i + 2]) };
         i += 2;

@@ -45,7 +45,7 @@ done
 
 link_entry "$DOTFILES_DIR/.config/hunk/config.toml" "$HOME/.config/hunk/config.toml"
 link_entry "$DOTFILES_DIR/.config/herdr-app/keys.json" "$HOME/.config/herdr-app/keys.json"
-link_entry "$DOTFILES_DIR/.config/herdr-app/mods/aicosts" "$HOME/.config/herdr-app/mods/aicosts"
+link_entry "$DOTFILES_DIR/.config/herdr-app/mods/shell-pane" "$HOME/.config/herdr-app/mods/shell-pane"
 link_entry "$DOTFILES_DIR/.config/herdr-app/layouts/main-aicosts.json" "$HOME/.config/herdr-app/layouts/main-aicosts.json"
 
 for src in "$DOTFILES_DIR/.local/bin"/*; do

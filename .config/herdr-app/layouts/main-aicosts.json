@@ -440,18 +440,53 @@
             },
             {
               "id": "aicosts",
-              "type": "block",
+              "type": "row",
               "size": {
-                "px": 200
+                "px": 280
               },
               "min": 80,
               "padding": [
                 0,
                 8
               ],
-              "content": {
-                "mod": "aicosts"
-              }
+              "divider": {
+                "width": 1,
+                "color": "accent",
+                "hover": "accent",
+                "active": "accent"
+              },
+              "children": [
+                {
+                  "id": "costs-daily",
+                  "type": "block",
+                  "size": {
+                    "weight": 1
+                  },
+                  "min": 200,
+                  "content": {
+                    "mod": "shell-pane",
+                    "props": {
+                      "cmd": "aicosts 1"
+                    }
+                  }
+                },
+                {
+                  "id": "costs-month",
+                  "type": "block",
+                  "size": {
+                    "weight": 1
+                  },
+                  "min": 200,
+                  "content": {
+                    "mod": "shell-pane",
+                    "props": {
+                      "cmd": "au",
+                      "minutes": 10
+                    }
+                  }
+                }
+              ],
+              "hidden": true
             }
           ]
         },
