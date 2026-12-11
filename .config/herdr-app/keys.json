@@ -60,6 +60,7 @@
     "ctrl-9": "space.select:9"
   },
   "terminal": {
+    "cmd-shift-l": "terminal",
     "cmd-f": "terminal.search",
     "cmd-a": "terminal.select_all",
     "cmd-c": "terminal.copy",
