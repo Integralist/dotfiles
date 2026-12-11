@@ -105,6 +105,15 @@ single_day_separators=$(print -r -- "$single_day_output" | grep -c '^----------'
 	exit 1
 }
 
+ccusage() {
+	print -r -- '{"daily":[{"period":"2026-10-30","modelBreakdowns":[{"modelName":"[codex] arn:aws:bedrock:us-east-2:123456789012:inference-profile/global.openai.gpt-6-luna","cost":0.01}]}]}'
+}
+arn_output=$(aicosts 1)
+[[ $arn_output == *'global.openai.gpt-6-luna'*'codex'*'$0.01'* && $arn_output != *'arn:aws'* && $arn_output != *'inference-profile'* ]] || {
+	print -u2 'FAIL: model names should drop everything up to and including the last /'
+	exit 1
+}
+
 : > "$CALLS"
 ccusage() {
 	print -r -- "$*" >> "$CALLS"

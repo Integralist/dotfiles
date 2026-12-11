@@ -815,7 +815,7 @@ aicosts() {
 			];
 		($agents[0] // {}) as $agent_map
 		| (.daily // []) as $days
-		| [$days[] | resolve_day(.; $agent_map)] as $days_rows
+		| [$days[] | resolve_day(.; $agent_map) | map(.model |= sub("^.*/"; ""))] as $days_rows
 		| (([14] + [$days_rows[][] | (.model | length)]) | max) as $model_width
 		| (([7] + [$days_rows[][] | (.harness | length)]) | max) as $harness_width
 		| (
