@@ -60,6 +60,8 @@
     "ctrl-9": "space.select:9"
   },
   "terminal": {
+    "cmd-up": {"command": "terminal.scroll", "args": {"pages": -0.5}},
+    "cmd-down": {"command": "terminal.scroll", "args": {"pages": 0.5}},
     "cmd-shift-l": "terminal",
     "cmd-f": "terminal.search",
     "cmd-a": "terminal.select_all",
