@@ -31,6 +31,10 @@ setup: setup_links setup_hunk  ## Symlink dotfiles and install Hunk extensions
 setup_hunk:  ## Install or update Hunk extensions
 	hunk extension install --yes evantravers/hunk-mark-as-reviewed || hunk extension update hunk-mark-as-reviewed
 
+.PHONY: setup_herdr
+setup_herdr:  ## Switch the open Herdr window to the main-aicosts layout
+	@herdr-app do layout.switch --name main-aicosts || echo "Open Herdr, then run: make setup_herdr" >&2
+
 .PHONY: setup_links
 setup_links:  ## Symlink dotfiles into HOME (backs up existing files)
 	./scripts/link_dotfiles.sh $(CURDIR)

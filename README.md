@@ -7,7 +7,8 @@
 3. From this checkout, run `make bootstrap`.
 
 Bootstrap installs the [Brewfile](./Brewfile) packages (including mise), links
-the dotfiles, installs the Hunk extension, and installs the pinned tools.
+the dotfiles, installs the Hunk extension, installs the pinned tools, and
+switches Herdr to the `main-aicosts` layout if the app is open.
 It backs up existing files before linking and prints the backup paths.
 It stops with a setup hint if `brew` isn't on your `PATH`. Before each stage,
 it shows what will change and asks `Continue? [y/N]`. Press Enter or answer
