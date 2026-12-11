@@ -643,9 +643,13 @@ claude_cost() {
 # https://github.com/ryoppippi/ccusage
 #
 aicosts() {
-	local days=${1:-0}
-	local since_date=$(date -v-"${days}"d +%Y-%m-%d)
+	local compact=0 days=${1:-0}
+	[[ $days == --compact ]] && compact=1
 	local today_date=$(date +%Y-%m-%d)
+	local since_date=$today_date
+	if (( ! compact )); then
+		since_date=$(date -v-"${days}"d +%Y-%m-%d)
+	fi
 	local reports_dir json_pid json_status format_status
 	local interactive_spinner=0 frame=1 spin
 	local c_reset='' c_bold='' c_header='' c_subtotal='' c_grand=''
@@ -766,7 +770,12 @@ aicosts() {
 		fi
 	done
 
-	jq -r --slurpfile agents "$agent_map_file" '
+	jq -r --slurpfile agents "$agent_map_file" --arg today "$today_date" --argjson compact "$compact" '
+		def model_key:
+			sub("^global\\.openai\\."; "")
+			| if test("^claude-(haiku|opus|sonnet)-[0-9]+-[0-9]+$") then
+				sub("-(?<major>[0-9]+)-(?<minor>[0-9]+)$"; "-\(.major).\(.minor)")
+			else . end;
 		def usd:
 			(.*100 | round) as $cents
 			| "$" + (($cents / 100 | floor | tostring) + "." + (($cents % 100 | tostring) | if length == 1 then "0" + . else . end));
@@ -816,7 +825,13 @@ aicosts() {
 		($agents[0] // {}) as $agent_map
 		| (.daily // []) as $days
 		| [$days[] | resolve_day(.; $agent_map) | map(.model |= sub("^.*/"; ""))] as $days_rows
-		| (([14] + [$days_rows[][] | (.model | length)]) | max) as $model_width
+		| if $compact == 1 then
+			[$days_rows[][] | select(.date == $today)] as $rows
+			| (($rows | map(.cost) | add // 0) | usd) as $total
+			| ($rows | map(.model | model_key) | unique | length) as $count
+			| "\($total) (today | \($count) \(if $count == 1 then "model" else "models" end))"
+		else
+		(([14] + [$days_rows[][] | (.model | length)]) | max) as $model_width
 		| (([7] + [$days_rows[][] | (.harness | length)]) | max) as $harness_width
 		| (
 			[["Date", "Model", "Harness", "Cost (USD)"]]
@@ -835,9 +850,11 @@ aicosts() {
 			)
 			+ (if ($days_rows | length) > 1 then [[rule(10), rule($model_width), rule($harness_width), rule(10)], [spaces(10), spaces($model_width), spaces($harness_width), (((($days_rows | flatten(1) | map(.cost) | add) // 0) | usd) + " (grand total) 🏁")]] else [] end)
 		) | .[] | @tsv
+		end
 	' "$reports_dir/models.json" | column -t -s $'\t' | awk \
 		-v bold="$c_bold" -v header="$c_header" -v subtotal="$c_subtotal" \
-		-v grand="$c_grand" -v reset="$c_reset" '
+		-v grand="$c_grand" -v reset="$c_reset" -v compact="$compact" '
+		compact { print bold subtotal $0 reset; next }
 		NR == 1 { print bold header $0 reset; next }
 		/\(daily subtotal\)/ { print bold subtotal $0 reset; next }
 		/\(grand total\)/ { print bold grand $0 reset; next }
@@ -899,6 +916,9 @@ claude-usage() {
 #
 au() {
 	setopt local_options no_err_exit no_monitor pipefail
+
+	local compact=0
+	[[ ${1:-} == --compact ]] && compact=1
 
 	local c_reset='' c_bold='' c_total='' c_copilot='' c_claude='' c_pi='' c_day='' c_warning='' c_detail=''
 	if [[ ( -t 1 || -n ${CLICOLOR_FORCE:-} ) && -z ${NO_COLOR:-} ]]; then
@@ -977,7 +997,7 @@ au() {
 	enterprise_pid=$!
 	(
 		setopt local_options no_err_exit
-		gh api copilot_internal/user >"$tmpdir/copilot-user.json" 2>"$tmpdir/copilot-user.err"
+		CLICOLOR_FORCE=0 gh api copilot_internal/user >"$tmpdir/copilot-user.json" 2>"$tmpdir/copilot-user.err"
 		print -r -- "$?" >"$tmpdir/copilot-limit.status"
 	) &
 	copilot_limit_pid=$!
@@ -1075,6 +1095,53 @@ au() {
 		fi
 	fi
 
+	local copilot_pct='' copilot_meta=''
+	if [[ $copilot_rc == 0 ]]; then
+		cli_cost=$(LC_NUMERIC=C awk -v cost="$copilot_total" 'BEGIN { printf "%.2f", cost }')
+	fi
+	if [[ $pi_copilot_rc == 0 ]]; then
+		pi_cost=$(LC_NUMERIC=C awk -v cost="$pi_copilot_total" 'BEGIN { printf "%.2f", cost }')
+	fi
+	if [[ $copilot_rc == 0 && $pi_copilot_rc == 0 ]]; then
+		copilot_cost=$(LC_NUMERIC=C awk -v cli="$copilot_total" -v pi="$pi_copilot_total" 'BEGIN { printf "%.2f", cli + pi }')
+	fi
+	if [[ $enterprise_rc == 0 ]]; then
+		claude_cost=$(LC_NUMERIC=C awk -v cost="$enterprise_spend" 'BEGIN { printf "%.2f", cost }')
+	fi
+	local pct_format='BEGIN { if (limit > 0) { s = sprintf("%.1f", (spend / limit) * 100); sub(/\.0$/, "", s); printf "%s%%", s } }'
+	local copilot_spend=${copilot_cost:-${cli_cost:-$pi_cost}}
+	if [[ -n $copilot_spend && -n $copilot_limit ]]; then
+		copilot_pct=$(LC_NUMERIC=C awk -v spend="$copilot_spend" -v limit="$copilot_limit" "$pct_format")
+	fi
+	if [[ -n $claude_cost && -n $enterprise_limit ]]; then
+		enterprise_pct=$(LC_NUMERIC=C awk -v spend="$enterprise_spend" -v limit="$enterprise_limit" "$pct_format")
+	fi
+	if [[ -n $copilot_spend && -z $copilot_cost ]]; then
+		local source_label='Pi only'
+		[[ $copilot_rc == 0 ]] && source_label='CLI only'
+		copilot_meta="${copilot_pct:+$copilot_pct, }$source_label"
+	fi
+
+	if (( compact )); then
+		local copilot_summary='unavailable' claude_summary='unavailable'
+		if [[ -n $copilot_spend ]]; then
+			copilot_summary="\$$copilot_spend"
+			local copilot_note=${copilot_meta:-$copilot_pct}
+			copilot_summary+=${copilot_note:+" ($copilot_note)"}
+		fi
+		if [[ -n $claude_cost ]]; then
+			claude_summary="\$$claude_cost${enterprise_pct:+ ($enterprise_pct)}"
+		elif [[ $claude_rc == 0 ]]; then
+			claude_summary=$(LC_NUMERIC=C awk -v cost="$claude_total" 'BEGIN { printf "$%.2f (local)", cost }')
+		else
+			failed=1
+		fi
+		[[ -n $copilot_cost ]] || failed=1
+		print -r -- "${c_copilot}${c_reset} $copilot_summary | ${c_claude}󰚩${c_reset} $claude_summary"
+		rm -rf "$tmpdir"
+		return $failed
+	fi
+
 	if [[ $all_rc == 0 && $claude_rc == 0 && $enterprise_rc == 0 ]]; then
 		total_cost=$(LC_NUMERIC=C awk -v all="$all_total" -v claude="$claude_total" -v enterprise="$enterprise_spend" 'BEGIN { printf "%.2f", all - claude + enterprise }')
 		print -r -- "${c_bold}${c_total}Total AI costs to date:${c_reset} ${c_bold}\$$total_cost${c_reset}"
@@ -1089,34 +1156,15 @@ au() {
 	fi
 	print
 
-	if [[ $copilot_rc == 0 ]]; then
-		cli_cost=$(LC_NUMERIC=C awk -v cost="$copilot_total" 'BEGIN { printf "%.2f", cost }')
-	fi
-	if [[ $pi_copilot_rc == 0 ]]; then
-		pi_cost=$(LC_NUMERIC=C awk -v cost="$pi_copilot_total" 'BEGIN { printf "%.2f", cost }')
-	fi
-	local copilot_pct='' copilot_meta=''
 	if [[ $copilot_rc == 0 && $pi_copilot_rc == 0 ]]; then
-		copilot_cost=$(LC_NUMERIC=C awk -v cli="$copilot_total" -v pi="$pi_copilot_total" 'BEGIN { printf "%.2f", cli + pi }')
-		if [[ -n $copilot_limit ]]; then
-			copilot_pct=$(LC_NUMERIC=C awk -v spend="$copilot_cost" -v limit="$copilot_limit" 'BEGIN { if (limit > 0) { s = sprintf("%.1f", (spend / limit) * 100); sub(/\.0$/, "", s); printf " (%s%%)", s } }')
-		fi
-		print -r -- "${c_copilot} GitHub Copilot month-to-date:${c_reset} \$$copilot_cost$copilot_limit_suffix$copilot_pct"
+		print -r -- "${c_copilot} GitHub Copilot month-to-date:${c_reset} \$$copilot_cost$copilot_limit_suffix${copilot_pct:+ ($copilot_pct)}"
 		print -r -- "  ${c_detail}Copilot CLI:${c_reset} \$$cli_cost"
 		print -r -- "  ${c_pi}π Copilot via Pi:${c_reset} \$$pi_cost"
 	elif [[ $copilot_rc == 0 ]]; then
-		if [[ -n $copilot_limit ]]; then
-			copilot_pct=$(LC_NUMERIC=C awk -v spend="$cli_cost" -v limit="$copilot_limit" 'BEGIN { if (limit > 0) { s = sprintf("%.1f", (spend / limit) * 100); sub(/\.0$/, "", s); printf "%s%%", s } }')
-		fi
-		copilot_meta="${copilot_pct:+$copilot_pct, }CLI only"
 		print -r -- "${c_copilot} GitHub Copilot month-to-date:${c_reset} \$$cli_cost$copilot_limit_suffix ($copilot_meta)"
 		print -r -- "${c_warning}⚠️ Pi Copilot costs unavailable; subtotal excludes Pi.${c_reset}"
 		failed=1
 	elif [[ $pi_copilot_rc == 0 ]]; then
-		if [[ -n $copilot_limit ]]; then
-			copilot_pct=$(LC_NUMERIC=C awk -v spend="$pi_cost" -v limit="$copilot_limit" 'BEGIN { if (limit > 0) { s = sprintf("%.1f", (spend / limit) * 100); sub(/\.0$/, "", s); printf "%s%%", s } }')
-		fi
-		copilot_meta="${copilot_pct:+$copilot_pct, }Pi only"
 		print -r -- "${c_copilot} GitHub Copilot month-to-date:${c_reset} \$$pi_cost$copilot_limit_suffix ($copilot_meta)"
 		print -r -- "${c_warning}⚠️ Copilot CLI costs unavailable; subtotal excludes CLI.${c_reset}"
 		failed=1
@@ -1127,11 +1175,7 @@ au() {
 	print
 
 	if [[ $enterprise_rc == 0 ]]; then
-		claude_cost=$(LC_NUMERIC=C awk -v cost="$enterprise_spend" 'BEGIN { printf "%.2f", cost }')
-		if [[ -n $enterprise_limit ]]; then
-			enterprise_pct=$(LC_NUMERIC=C awk -v spend="$enterprise_spend" -v limit="$enterprise_limit" 'BEGIN { if (limit > 0) { s = sprintf("%.1f", (spend / limit) * 100); sub(/\.0$/, "", s); printf " (%s%%)", s } }')
-		fi
-		print -r -- "${c_claude}󰚩 Claude Code (Enterprise):${c_reset} $enterprise_line$enterprise_pct"
+		print -r -- "${c_claude}󰚩 Claude Code (Enterprise):${c_reset} $enterprise_line${enterprise_pct:+ ($enterprise_pct)}"
 	elif (( claude_fallback )); then
 		if [[ $claude_rc == 0 ]]; then
 			claude_cost=$(LC_NUMERIC=C awk -v cost="$claude_total" 'BEGIN { printf "%.2f", cost }')

@@ -75,6 +75,18 @@ const load = (name) => import(pathToFileURL(path.join(modDir, name)).href)
 	// The command prints a marker first, then runs with colour forced on.
 	assert.equal(shellCommand('au', '@@M@@'), 'print -r -- @@M@@; CLICOLOR_FORCE=1 au')
 
+	const layout = require('../.config/herdr-app/layouts/main-aicosts.json')
+	const keys = require('../.config/herdr-app/keys.json')
+	const find = (node, id) => node.id === id ? node : node.children?.map((child) => find(child, id)).find(Boolean)
+	const strip = find(layout, 'aicosts')
+	assert.notEqual(strip.hidden, true, 'the cost strip is visible by default')
+	assert.equal(strip.size.px, 32)
+	assert.equal(strip.min, strip.size.px)
+	assert.equal(strip.max, strip.size.px)
+	assert.deepEqual(strip.children.map(({ content }) => content.props.cmd), ['aicosts --compact', 'au --compact'])
+	assert.ok(strip.children.every(({ content }) => content.props.singleLine === true))
+	assert.equal(keys['layout:main-aicosts']?.['cmd-j'], undefined)
+
 	console.log('PASS  shell-pane ANSI parser and config')
 })().catch((error) => {
 	console.error(error)

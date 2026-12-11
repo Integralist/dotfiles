@@ -229,6 +229,16 @@ seen_mixed=$(<"$GEMINI_ENV_LOG")
 
 setopt err_exit
 
+ccusage() {
+	print -r -- '{"daily":[{"period":"2026-10-29","modelBreakdowns":[{"modelName":"[pi] other","cost":9}]},{"period":"2026-10-30","modelBreakdowns":[{"modelName":"[pi] claude-sonnet-5.5","cost":1.234},{"modelName":"[claude] claude-sonnet-5-5","cost":0.234},{"modelName":"[pi] gpt-6.2-sol","cost":0.1},{"modelName":"[codex] global.openai.gpt-6.2-sol","cost":0.1},{"modelName":"[codex] global.openai.gpt-6-luna","cost":0.1}]}]}'
+}
+compact_output=$(aicosts --compact)
+[[ $compact_output == '$1.77 (today | 3 models)' ]] || {
+	print -u2 "FAIL: unexpected compact daily summary: $compact_output"
+	exit 1
+}
+print 'PASS  aicosts compact sums today and counts models across harnesses'
+
 TTY_SCRIPT=$WS/tty-aicosts.zsh
 TTY_LOG=$WS/tty.log
 cat > "$TTY_SCRIPT" <<'EOF'

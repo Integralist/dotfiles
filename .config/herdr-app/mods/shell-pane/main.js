@@ -1,4 +1,4 @@
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { exec, theme, settings, window, checking, props } from "herdr";
 import { parseAnsiLine, afterMarker } from "./ansi.js";
@@ -7,11 +7,13 @@ import { paneConfig, shellCommand } from "./config.js";
 const MARKER = "@@shell-pane-start@@"; // printed first, so .zshrc noise can be dropped
 
 // Runs a zsh command on an interval and shows its coloured output.
-// Layout props: { "cmd": "aicosts 1", "minutes": 5 }.
+// Layout props: { "cmd": "aicosts --compact", "minutes": 5, "singleLine": true }.
 export default class ShellPane extends View {
   init(_props, cx) {
     // Layout props come from props(), as in Herdr's own mods.
-    this.config = paneConfig(props());
+    const layoutProps = props();
+    this.config = paneConfig(layoutProps);
+    this.singleLine = layoutProps?.singleLine === true;
     this.text = this.config.error ?? `Loading ${this.config.cmd}...`;
     this.running = false;
     if (this.config.error || checking()) return;
@@ -39,16 +41,18 @@ export default class ShellPane extends View {
 
   render(_cx) {
     const t = theme();
-    return v_flex()
+    const lines = this.text.split("\n", this.singleLine ? 1 : undefined);
+    const pane = v_flex()
       .id("shell-pane-root")
       .size_full()
       .bg(t.surface)
-      .p(10)
+      .px(10)
+      .py(this.singleLine ? 6 : 10)
       .text_size(12)
       .text_color(t.foreground)
-      .font_family(settings().font_family ?? "JetBrains Mono")
-      .overflow_y_scrollbar()
-      .children(this.text.split("\n").map((line, i) =>
+      .font_family(settings().font_family ?? "JetBrains Mono");
+    if (!this.singleLine) pane.overflow_y_scrollbar();
+    return pane.children(lines.map((line, i) =>
         h_flex().id(`l-${i}`).whitespace_nowrap().children(styledRuns(line, t))));
   }
 }
@@ -57,10 +61,16 @@ function styledRuns(line, t) {
   const runs = parseAnsiLine(line);
   if (runs.length === 0) return [div().child(" ")];
   return runs.map((run, j) => {
-    let el = div().id(`r-${j}`).child(run.text);
-    if (run.color) el = el.text_color(run.color);
-    else if (run.dim) el = el.text_color(t.dim);
-    if (run.bold) el = el.font_bold();
+    const el = div().id(`r-${j}`);
+    const icon = run.text === "" ? "icons/copilot.svg"
+      : run.text === "󰚩" ? "icons/claude.svg" : null;
+    if (icon) {
+      return el.child(svg(icon).size(12).text_color(run.color ?? t.foreground));
+    }
+    el.child(run.text);
+    if (run.color) el.text_color(run.color);
+    else if (run.dim) el.text_color(t.dim);
+    if (run.bold) el.font_bold();
     return el;
   });
 }

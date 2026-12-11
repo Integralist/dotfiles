@@ -442,9 +442,10 @@
               "id": "aicosts",
               "type": "row",
               "size": {
-                "px": 280
+                "px": 32
               },
-              "min": 80,
+              "min": 32,
+              "max": 32,
               "padding": [
                 0,
                 8
@@ -466,7 +467,8 @@
                   "content": {
                     "mod": "shell-pane",
                     "props": {
-                      "cmd": "aicosts 1"
+                      "cmd": "aicosts --compact",
+                      "singleLine": true
                     }
                   }
                 },
@@ -480,13 +482,13 @@
                   "content": {
                     "mod": "shell-pane",
                     "props": {
-                      "cmd": "au",
-                      "minutes": 10
+                      "cmd": "au --compact",
+                      "minutes": 10,
+                      "singleLine": true
                     }
                   }
                 }
-              ],
-              "hidden": true
+              ]
             }
           ]
         },

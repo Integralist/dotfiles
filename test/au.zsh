@@ -51,7 +51,12 @@ node() {
 }
 gh() {
 	[[ ${AU_FAIL:-} != copilot-limit ]] || return 1
-	print -r -- '{"quota_snapshots":{"premium_interactions":{"entitlement":80000}}}'
+	local quota_json='{"quota_snapshots":{"premium_interactions":{"entitlement":80000}}}'
+	if [[ -n ${CLICOLOR_FORCE:-} && $CLICOLOR_FORCE != 0 ]]; then
+		printf '\033[32m%s\033[0m\n' "$quota_json"
+	else
+		print -r -- "$quota_json"
+	fi
 }
 
 output=$(au)
@@ -89,6 +94,36 @@ first_line=${output%%$'\n'*}
 	exit 1
 }
 print 'PASS  au calculates all four sections from month-to-date reports'
+
+compact_output=$(au --compact)
+[[ $compact_output == ' $3.36 (0.4%) | 󰚩 $3.50 (35%)' ]] || {
+	print -u2 "FAIL: unexpected compact monthly summary: $compact_output"
+	exit 1
+}
+compact_output=$(AU_FAIL=copilot-limit au --compact)
+[[ $compact_output == ' $3.36 | 󰚩 $3.50 (35%)' ]] || {
+	print -u2 "FAIL: compact output without an allowance: $compact_output"
+	exit 1
+}
+compact_output=$(AU_FAIL=enterprise au --compact)
+[[ $compact_output == ' $3.36 (0.4%) | 󰚩 $2.00 (local)' ]] || {
+	print -u2 "FAIL: compact output without Enterprise usage: $compact_output"
+	exit 1
+}
+if compact_output=$(AU_FAIL=pi au --compact 2>/dev/null); then
+	print -u2 'FAIL: partial compact Copilot spend must return a failure'
+	exit 1
+fi
+[[ $compact_output == ' $1.25 (0.2%, CLI only) | 󰚩 $3.50 (35%)' ]] || {
+	print -u2 "FAIL: compact output without Pi costs: $compact_output"
+	exit 1
+}
+forced_compact=$(CLICOLOR_FORCE=1 au --compact)
+[[ $forced_compact == *$'\033[38;5;83m\033[0m ''$3.36 (0.4%)'* ]] || {
+	print -u2 "FAIL: forced color must preserve the Copilot percentage: $forced_compact"
+	exit 1
+}
+print 'PASS  au compact shows spend, budget share, and partial data on one line'
 
 forced_output=$(CLICOLOR_FORCE=1 au)
 [[ $forced_output == *$'\033[1m\033[38;5;81mTotal AI costs to date:'* && $forced_output == *$'\033[38;5;83m'*'GitHub Copilot'* && $forced_output == *$'\033[2mCopilot CLI:'* ]] || {
