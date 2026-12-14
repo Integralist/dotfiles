@@ -26,3 +26,6 @@ Session.vim
 **/.claude/settings.local.json
 
 **/.claude/.cc-writes/
+
+# Herdr generates editor declarations for each mod.
+/.config/herdr-app/mods/*/gpui-kit.d.ts
