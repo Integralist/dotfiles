@@ -1,6 +1,7 @@
 {
   "id": "root",
   "type": "row",
+  "link_handlers": ["copy-link"],
   "options": {
     "pane_gaps": {
       "kind": "choice",

@@ -60,6 +60,7 @@
     "ctrl-9": "space.select:9"
   },
   "terminal": {
+    "cmd-shift-u": "mod.open:copy-link",
     "cmd-up": {"command": "terminal.scroll", "args": {"pages": -0.5}},
     "cmd-down": {"command": "terminal.scroll", "args": {"pages": 0.5}},
     "cmd-shift-l": "terminal",

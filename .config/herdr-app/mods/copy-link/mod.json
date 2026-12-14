@@ -1,0 +1,9 @@
+{
+  "title": "Copy next link",
+  "place": "none",
+  "overlay": { "kind": "popup", "width": 1, "height": 1 },
+  "link_handlers": [
+    { "kind": "url", "pattern": "(?i)^https?://" },
+    { "kind": "file", "pattern": ".+" }
+  ]
+}
