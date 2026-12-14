@@ -48,6 +48,7 @@ link_entry "$DOTFILES_DIR/.config/herdr-app/keys.json" "$HOME/.config/herdr-app/
 link_entry "$DOTFILES_DIR/.config/herdr-app/mods/copy-link" "$HOME/.config/herdr-app/mods/copy-link"
 link_entry "$DOTFILES_DIR/.config/herdr-app/mods/shell-pane" "$HOME/.config/herdr-app/mods/shell-pane"
 link_entry "$DOTFILES_DIR/.config/herdr-app/layouts/main-aicosts.json" "$HOME/.config/herdr-app/layouts/main-aicosts.json"
+link_entry "$DOTFILES_DIR/.config/herdr-app/themes/tokyonight-storm.json" "$HOME/.config/herdr-app/themes/tokyonight-storm.json"
 
 for src in "$DOTFILES_DIR/.local/bin"/*; do
   link_entry "$src" "$HOME/.local/bin/$(basename "$src")"

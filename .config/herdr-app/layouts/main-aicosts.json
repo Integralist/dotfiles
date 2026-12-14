@@ -1,6 +1,7 @@
 {
   "id": "root",
   "type": "row",
+  "theme": "tokyonight-storm",
   "link_handlers": ["copy-link"],
   "options": {
     "pane_gaps": {
