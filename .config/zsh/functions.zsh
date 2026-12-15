@@ -247,12 +247,18 @@ function hiddenchars() {
   cat -e -t -v "$filename"
 }
 
-# Route `g show` to Hunk's native commit review; use Git for other commands.
+# Route `g show [rev]` to tuicr's commit review; use Git for flags or other commands.
 unalias g 2>/dev/null || true
 function g() {
   if [[ "$1" == "show" ]]; then
     shift
-    hunk show "$@"
+    if [[ $# -eq 0 ]]; then
+      tuicr -r HEAD
+    elif [[ $# -eq 1 && "$1" != -* ]]; then
+      tuicr -r "$1"
+    else
+      command git show "$@"
+    fi
   else
     command git "$@"
   fi

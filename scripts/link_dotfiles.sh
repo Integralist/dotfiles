@@ -39,11 +39,11 @@ done
 
 for src in "$DOTFILES_DIR/.config"/*; do
   name="$(basename "$src")"
-  case "$name" in README.md|hunk|herdr-app) continue ;; esac
+  case "$name" in README.md|tuicr|herdr-app) continue ;; esac
   link_entry "$src" "$HOME/.config/$name"
 done
 
-link_entry "$DOTFILES_DIR/.config/hunk/config.toml" "$HOME/.config/hunk/config.toml"
+link_entry "$DOTFILES_DIR/.config/tuicr/config.toml" "$HOME/.config/tuicr/config.toml"
 link_entry "$DOTFILES_DIR/.config/herdr-app/keys.json" "$HOME/.config/herdr-app/keys.json"
 link_entry "$DOTFILES_DIR/.config/herdr-app/mods/copy-link" "$HOME/.config/herdr-app/mods/copy-link"
 link_entry "$DOTFILES_DIR/.config/herdr-app/mods/shell-pane" "$HOME/.config/herdr-app/mods/shell-pane"

@@ -25,11 +25,7 @@ bootstrap:  ## Install Homebrew packages, set up dotfiles, and install pinned to
 	@sh scripts/bootstrap.sh "$(MAKE)"
 
 .PHONY: setup
-setup: setup_links setup_hunk  ## Symlink dotfiles and install Hunk extensions
-
-.PHONY: setup_hunk
-setup_hunk:  ## Install or update Hunk extensions
-	hunk extension install --yes evantravers/hunk-mark-as-reviewed || hunk extension update hunk-mark-as-reviewed
+setup: setup_links  ## Symlink dotfiles
 
 .PHONY: setup_herdr
 setup_herdr:  ## Switch the open Herdr window to the main-aicosts layout

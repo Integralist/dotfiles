@@ -1,0 +1,11 @@
+theme = "tokyo-night-storm"
+diff_view = "unified"
+show_file_list = true
+
+# Hide files once marked reviewed with `r` (toggle with `:set reviewed!`).
+show_reviewed = false
+
+# Poll local diffs so uncommitted edits appear without `:e`.
+diff_watch_interval_ms = 1000
+
+editor = "nvim"

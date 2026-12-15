@@ -17,7 +17,6 @@ alias commit='cat ~/.gitcommit'
 alias copilot-usage="gh api copilot_internal/user | jq -r '.quota_snapshots.premium_interactions as \$p | \"Usage this cycle: \$\((\$p.credits_used / 100) | floor).\(((\$p.credits_used % 100) | tostring) | if length == 1 then \"0\" + . else . end) — \(\$p.credits_used) / \(\$p.entitlement) AI credits (\(\$p.percent_remaining)% remaining) — Resets on \(.quota_reset_date)\"'"
 alias datets='date -u +"%s"'
 alias dns="scutil --dns | grep 'nameserver\\[[0-9]*\\]'"
-alias hunk='GH_TOKEN="$(gh auth token)" command hunk'
 
 read -r -d '' network_help <<- EOF
 * Check DNS resolution:
@@ -92,7 +91,7 @@ alias gca="git commit --amend"
 alias gcm="git commit"
 alias gco="git checkout origin/main --" # followed by path to file to checkout
 alias gcv="git commit -v"
-alias gd="hunk diff"
+alias gd="tuicr -w"
 alias gdc="git diff --no-color"
 alias gdp="git --no-pager diff"
 alias gdown="git pull"
@@ -108,7 +107,7 @@ alias gn="git config --add remote.origin.fetch '+refs/notes/*:refs/notes/*'" # t
 alias godoc="stdsym | fzf | xargs go doc " -- https://github.com/lotusirous/gostdsym
 alias golatest="curl -L https://github.com/golang/go/tags 2>&1 | rg '/golang/go/releases/tag/go[\w.]+' -o | cut -d '/' -f 6 | grep -v 'rc' | awk NR==1 | rg '\d.+' -o"
 alias golatestall="curl -s 'https://go.dev/dl/?mode=json' | jq -c '.[]' | jq -c '.files[] | select(.os == \"darwin\" or .os == \"linux\" or .os == \"freebsd\") | select(.arch == \"386\" or .arch == \"amd64\" or .arch == \"armv6l\" or .arch == \"arm64\") | select(.kind == \"archive\")'"
-alias gom="go run golang.org/x/tools/gopls/internal/analysis/modernize/cmd/modernize@latest -test -fix -diff ./... | hunk patch -"
+alias gom="go run golang.org/x/tools/gopls/internal/analysis/modernize/cmd/modernize@latest -test -fix -diff ./... | tuicr --stdin"
 alias goma="go run golang.org/x/tools/gopls/internal/analysis/modernize/cmd/modernize@latest -test -fix ./..."
 alias gpr="git pull --rebase origin" # pass branch name
 alias gr="git rebase"
