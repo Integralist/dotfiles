@@ -873,7 +873,7 @@ claude-usage() {
 	# An empty folder, so accepting Claude's trust prompt there grants nothing.
 	local workdir="${CLAUDE_USAGE_DIR:-$HOME/.cache/claude-usage}"
 	mkdir -p "$workdir" || return 1
-	(cd -q "$workdir" && CLAUDE_USAGE_WAIT="${CLAUDE_USAGE_WAIT:-15}" expect -c '
+	(cd -q "$workdir" && TERM="${TERM:-xterm-256color}" CLAUDE_USAGE_WAIT="${CLAUDE_USAGE_WAIT:-15}" expect -c '
 		log_user 0
 		set stty_init "cols 200 rows 60"
 		spawn claude
