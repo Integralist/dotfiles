@@ -997,7 +997,7 @@ au() {
 	enterprise_pid=$!
 	(
 		setopt local_options no_err_exit
-		CLICOLOR_FORCE=0 gh api copilot_internal/user >"$tmpdir/copilot-user.json" 2>"$tmpdir/copilot-user.err"
+		CLICOLOR_FORCE=0 gtimeout -k 2s 10s gh api copilot_internal/user >"$tmpdir/copilot-user.json" 2>"$tmpdir/copilot-user.err"
 		print -r -- "$?" >"$tmpdir/copilot-limit.status"
 	) &
 	copilot_limit_pid=$!

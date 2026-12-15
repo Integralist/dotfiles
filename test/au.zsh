@@ -49,15 +49,23 @@ node() {
 	[[ ${AU_FAIL:-} != pi && ${AU_FAIL:-} != copilot-pi ]] || return 1
 	print -r -- 2.10847918
 }
-gh() {
-	[[ ${AU_FAIL:-} != copilot-limit ]] || return 1
-	local quota_json='{"quota_snapshots":{"premium_interactions":{"entitlement":80000}}}'
-	if [[ -n ${CLICOLOR_FORCE:-} && $CLICOLOR_FORCE != 0 ]]; then
-		printf '\033[32m%s\033[0m\n' "$quota_json"
-	else
-		print -r -- "$quota_json"
-	fi
-}
+cat > "$WS/gh" <<'EOF'
+#!/usr/bin/env zsh
+[[ ${AU_FAIL:-} != copilot-limit ]] || exit 1
+if [[ ${AU_FAIL:-} == slow-copilot-limit ]]; then
+	sleep 13
+elif [[ -n ${AU_QUOTA_DELAY:-} ]]; then
+	sleep "$AU_QUOTA_DELAY"
+fi
+quota_json='{"quota_snapshots":{"premium_interactions":{"entitlement":80000}}}'
+if [[ -n ${CLICOLOR_FORCE:-} && $CLICOLOR_FORCE != 0 ]]; then
+	printf '\033[32m%s\033[0m\n' "$quota_json"
+else
+	print -r -- "$quota_json"
+fi
+EOF
+chmod +x "$WS/gh"
+export PATH="$WS:$PATH"
 
 output=$(au)
 first_line=${output%%$'\n'*}
@@ -105,6 +113,11 @@ compact_output=$(AU_FAIL=copilot-limit au --compact)
 	print -u2 "FAIL: compact output without an allowance: $compact_output"
 	exit 1
 }
+compact_output=$(AU_FAIL=slow-copilot-limit au --compact)
+[[ $compact_output == ' $3.36 | 󰚩 $3.50 (35%)' ]] || {
+	print -u2 "FAIL: a stalled allowance lookup must not block compact spend: $compact_output"
+	exit 1
+}
 compact_output=$(AU_FAIL=enterprise au --compact)
 [[ $compact_output == ' $3.36 (0.4%) | 󰚩 $2.00 (local)' ]] || {
 	print -u2 "FAIL: compact output without Enterprise usage: $compact_output"
@@ -137,7 +150,7 @@ forced_no_color=$(CLICOLOR_FORCE=1 NO_COLOR=1 au)
 }
 print 'PASS  au colors piped output only when CLICOLOR_FORCE is set'
 
-AU_FAIL=copilot-limit
+export AU_FAIL=copilot-limit
 unsetopt err_exit
 output=$(au 2>&1); rc=$?
 setopt err_exit
@@ -325,6 +338,7 @@ TTY_SCRIPT=$WS/terminal.zsh
 TTY_LOG=$WS/terminal.log
 print -r -- "source ${(q)FN}" > "$TTY_SCRIPT"
 cat >> "$TTY_SCRIPT" <<'EOF'
+export AU_QUOTA_DELAY=0.5
 date() {
 	case "$1" in
 		+%F) print -r -- 2026-10-20 ;;
@@ -346,10 +360,6 @@ ccusage() {
 	else
 		print -r -- '{"daily":[{"period":"2026-10-20","totalCost":5.25}],"totals":{"totalCost":15.25}}'
 	fi
-}
-gh() {
-	sleep 0.5
-	print -r -- '{"quota_snapshots":{"premium_interactions":{"entitlement":80000}}}'
 }
 claude-usage() {
 	sleep "${AU_ENTERPRISE_DELAY:-2.35}"
