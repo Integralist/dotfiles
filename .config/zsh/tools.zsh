@@ -175,6 +175,8 @@ function go_tools {
 	go install github.com/segmentio/golines@latest
   echo "🚀 Running: go install github.com/rhysd/actionlint/cmd/actionlint@latest"
 	go install github.com/rhysd/actionlint/cmd/actionlint@latest
+  echo "🚀 Running: go install fillmore-labs.com/errortype@latest"
+	go install fillmore-labs.com/errortype@latest
   echo "🚀 Running: go install fillmore-labs.com/scopeguard@latest"
 	go install fillmore-labs.com/scopeguard@latest
   echo "🚀 Running: go install -v github.com/go-critic/go-critic/cmd/go-critic@latest"

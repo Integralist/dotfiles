@@ -133,9 +133,10 @@ From the dotfiles checkout, run the Make targets directly:
 
 ```shell
 make go-fmt go-lint GO_MODULE=../path/to/module
-make go-hawk GO_MODULE=../path/to/module  # Check concurrency and resource lifecycles
-make go-vuln GO_MODULE=../path/to/module  # Check for known vulnerabilities
-make tools-verify                       # Validate the linter configuration
+make go-errortype GO_MODULE=../path/to/module  # Check error type consistency and comparisons
+make go-hawk GO_MODULE=../path/to/module       # Check concurrency and resource lifecycles
+make go-vuln GO_MODULE=../path/to/module       # Check for known vulnerabilities
+make tools-verify                              # Validate the linter configuration
 ```
 
 For wrappers and Go analysis targets, `GO_MODULE` selects the directory
