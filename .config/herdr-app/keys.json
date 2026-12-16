@@ -57,12 +57,16 @@
     "ctrl-6": "space.select:6",
     "ctrl-7": "space.select:7",
     "ctrl-8": "space.select:8",
-    "ctrl-9": "space.select:9"
+    "ctrl-9": "space.select:9",
+    "cmd-up": {"command": "terminal.scroll", "args": {"pages": -0.5}},
+    "cmd-down": {"command": "terminal.scroll", "args": {"pages": 0.5}}
+  },
+  "layout:main-aicosts": {
+    "cmd-up": "pi-scroll.up",
+    "cmd-down": "pi-scroll.down"
   },
   "terminal": {
     "cmd-shift-u": "mod.open:copy-link",
-    "cmd-up": {"command": "terminal.scroll", "args": {"pages": -0.5}},
-    "cmd-down": {"command": "terminal.scroll", "args": {"pages": 0.5}},
     "cmd-shift-l": "terminal",
     "cmd-f": "terminal.search",
     "cmd-a": "terminal.select_all",

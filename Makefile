@@ -74,6 +74,7 @@ test:  ## Run the shell tests
 	@node ./test/pi_copilot_cost.test.cjs
 	@zsh ./test/aicosts.zsh
 	@node ./test/herdr_shell_pane_ansi.test.cjs
+	@node --test ./test/herdr_pi_scroll.test.mjs
 	@./test/au.zsh
 	@./test/repos_update.zsh
 

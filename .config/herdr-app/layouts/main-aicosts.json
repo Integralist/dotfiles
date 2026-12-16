@@ -496,11 +496,11 @@
         },
         {
           "id": "work-bottom",
-          "type": "row",
+          "type": "block",
           "size": {
             "px": 8
           },
-          "children": []
+          "content": { "mod": "pi-scroll" }
         }
       ]
     }

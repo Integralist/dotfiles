@@ -46,6 +46,7 @@ done
 link_entry "$DOTFILES_DIR/.config/tuicr/config.toml" "$HOME/.config/tuicr/config.toml"
 link_entry "$DOTFILES_DIR/.config/herdr-app/keys.json" "$HOME/.config/herdr-app/keys.json"
 link_entry "$DOTFILES_DIR/.config/herdr-app/mods/copy-link" "$HOME/.config/herdr-app/mods/copy-link"
+link_entry "$DOTFILES_DIR/.config/herdr-app/mods/pi-scroll" "$HOME/.config/herdr-app/mods/pi-scroll"
 link_entry "$DOTFILES_DIR/.config/herdr-app/mods/shell-pane" "$HOME/.config/herdr-app/mods/shell-pane"
 link_entry "$DOTFILES_DIR/.config/herdr-app/layouts/main-aicosts.json" "$HOME/.config/herdr-app/layouts/main-aicosts.json"
 link_entry "$DOTFILES_DIR/.config/herdr-app/themes/tokyonight-storm.json" "$HOME/.config/herdr-app/themes/tokyonight-storm.json"
